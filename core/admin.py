@@ -1,150 +1,186 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
-from .models import (
+
+from core.models import (
+    ChangeHistory,
+    Chapter,
+    Cohort,
+    CohortActivity,
+    CohortMembership,
     CustomUser,
-    Activity,
-    School,
-    Mentee,
-    MentorMenteeAssignment,
-    SessionType,
-    RatingDomain,
-    MenteeAssessment,
-    AssessmentRating,
-    StatusConfig,
-    TemplateConfig,
-    ObjectiveItem,
-    YearPlanItem,
-    DomainIndicator,
-    RatingScaleDefinition,
-    MoodCategory,
-    ReferenceContent,
+    Location,
+    MentorAssignment,
+    Program,
+    QuestionResponse,
+    RolePermission,
+    TaskSubmission,
+    Term,
+    TermQuestion,
+    TermResource,
+    TermTask,
+    UserActivityReport,
 )
 
 
-class CustomUserAdmin(UserAdmin):
-    model = CustomUser
-    list_display = ("username", "email", "role", "is_staff", "is_superuser")
-    fieldsets = UserAdmin.fieldsets + (
-        (None, {"fields": ("role",)}),
-    )
-    add_fieldsets = UserAdmin.add_fieldsets + (
-        (None, {"fields": ("role",)}),
-    )
-
-
-class ActivityAdmin(admin.ModelAdmin):
-    list_display = ("date", "activity", "other_activity", "duration", "learnings", "feedback")
-    list_filter = ("activity", "date")
-    search_fields = ("activity", "other_activity", "learnings", "feedback")
-
-
-class SchoolAdmin(admin.ModelAdmin):
-    search_fields = ("name",)
-
-
-class MenteeAdmin(admin.ModelAdmin):
-    list_display = ("full_name", "grade", "school", "current_year", "assigned_mentor", "is_active")
-    list_filter = ("current_year", "is_active", "school")
-    search_fields = ("full_name",)
-
-
-class SessionTypeAdmin(admin.ModelAdmin):
-    list_display = ("name", "is_active")
-    list_filter = ("is_active",)
-    search_fields = ("name",)
-
-
-class MentorMenteeAssignmentAdmin(admin.ModelAdmin):
-    list_display = ("mentor", "mentee", "start_date", "end_date", "is_active")
-    list_filter = ("is_active", "start_date")
-    search_fields = ("mentor__username", "mentor__email", "mentee__full_name")
-
-
-class StatusConfigAdmin(admin.ModelAdmin):
-    list_display = ("name", "ordering", "is_active")
-    list_filter = ("is_active",)
-    search_fields = ("name",)
-
-
-class TemplateConfigAdmin(admin.ModelAdmin):
-    list_display = ("name", "scope", "year", "is_active")
-    list_filter = ("scope", "year", "is_active")
-    search_fields = ("name",)
-
-
-class RatingDomainAdmin(admin.ModelAdmin):
-    list_display = ("name", "year", "source", "sort_order", "is_active")
-    list_filter = ("year", "source", "is_active")
-    search_fields = ("name",)
-    ordering = ("year", "sort_order", "name")
-
-
-class RatingScaleDefinitionAdmin(admin.ModelAdmin):
-    list_display = ("domain", "score")
-    list_filter = ("domain__year",)
-    search_fields = ("domain__name", "description")
-
-
-class DomainIndicatorAdmin(admin.ModelAdmin):
-    list_display = ("domain", "sort_order")
-    list_filter = ("domain__year",)
-    search_fields = ("domain__name", "description")
-
-
-class MoodCategoryAdmin(admin.ModelAdmin):
-    list_display = ("name", "sort_order")
-    search_fields = ("name",)
-
-
-class ReferenceContentAdmin(admin.ModelAdmin):
-    list_display = ("section", "title", "sort_order")
-    list_filter = ("section",)
-    search_fields = ("title", "content")
-
-
-class AssessmentRatingInline(admin.TabularInline):
-    model = AssessmentRating
+class CohortMembershipInline(admin.TabularInline):
+    model = CohortMembership
     extra = 0
 
 
-class MenteeAssessmentAdmin(admin.ModelAdmin):
-    list_display = ("mentee", "mentor", "year", "date", "session_type", "average_score_display")
-    list_filter = ("year", "session_type", "date")
-    search_fields = ("mentee__full_name", "mentor__username", "mentor__email")
-    inlines = [AssessmentRatingInline]
+@admin.register(CustomUser)
+class CustomUserAdmin(UserAdmin):
+    list_display = (
+        "username",
+        "email",
+        "role",
+        "is_active",
+        "is_superuser",
+    )
+    list_filter = ("role", "is_active", "is_superuser")
+    search_fields = ("username", "email", "first_name", "last_name")
+    inlines = (CohortMembershipInline,)
 
-    def average_score_display(self, obj):
-        return obj.average_score()
-
-    average_score_display.short_description = "Average"
-
-
-class ObjectiveItemAdmin(admin.ModelAdmin):
-    list_display = ("mentee", "objective_title", "status", "progress_percent", "updated_at")
-    list_filter = ("status",)
-    search_fields = ("mentee__full_name", "objective_title", "objective_text")
-
-
-class YearPlanItemAdmin(admin.ModelAdmin):
-    list_display = ("mentee", "year", "milestone", "status", "updated_at")
-    list_filter = ("year", "status")
-    search_fields = ("mentee__full_name", "milestone")
+    fieldsets = UserAdmin.fieldsets + (
+        ("Platform access", {"fields": ("role",)}),
+    )
+    add_fieldsets = UserAdmin.add_fieldsets + (
+        ("Platform access", {"fields": ("email", "role")}),
+    )
 
 
-# Register only once
-admin.site.register(CustomUser, CustomUserAdmin)
-admin.site.register(Activity, ActivityAdmin)
-admin.site.register(School, SchoolAdmin)
-admin.site.register(Mentee, MenteeAdmin)
-admin.site.register(MentorMenteeAssignment, MentorMenteeAssignmentAdmin)
-admin.site.register(SessionType, SessionTypeAdmin)
-admin.site.register(StatusConfig, StatusConfigAdmin)
-admin.site.register(TemplateConfig, TemplateConfigAdmin)
-admin.site.register(RatingDomain, RatingDomainAdmin)
-admin.site.register(DomainIndicator, DomainIndicatorAdmin)
-admin.site.register(RatingScaleDefinition, RatingScaleDefinitionAdmin)
-admin.site.register(MoodCategory, MoodCategoryAdmin)
-admin.site.register(ReferenceContent, ReferenceContentAdmin)
-admin.site.register(MenteeAssessment, MenteeAssessmentAdmin)
-admin.site.register(ObjectiveItem, ObjectiveItemAdmin)
-admin.site.register(YearPlanItem, YearPlanItemAdmin)
+@admin.register(Program)
+class ProgramAdmin(admin.ModelAdmin):
+    list_display = ("name", "duration_months", "is_active")
+    list_filter = ("is_active",)
+    search_fields = ("name",)
+
+
+@admin.register(Location)
+class LocationAdmin(admin.ModelAdmin):
+    list_display = ("name", "program", "is_active")
+    list_filter = ("program", "is_active")
+    search_fields = ("name",)
+
+
+@admin.register(Chapter)
+class ChapterAdmin(admin.ModelAdmin):
+    list_display = ("name", "location", "is_active")
+    list_filter = ("location__program", "location", "is_active")
+    search_fields = ("name", "location__name")
+
+
+@admin.register(Cohort)
+class CohortAdmin(admin.ModelAdmin):
+    list_display = ("name", "chapter", "start_date", "end_date", "is_active")
+    list_filter = ("chapter", "is_active")
+    search_fields = ("name", "chapter__name", "chapter__location__name")
+
+
+@admin.register(CohortMembership)
+class CohortMembershipAdmin(admin.ModelAdmin):
+    list_display = ("user", "cohort", "role", "is_active")
+    list_filter = ("role", "is_active", "cohort__chapter")
+    search_fields = ("user__email", "user__first_name", "user__last_name")
+
+
+class TermResourceInline(admin.TabularInline):
+    model = TermResource
+    extra = 1
+
+
+@admin.register(Term)
+class TermAdmin(admin.ModelAdmin):
+    list_display = ("name", "cohort", "sequence", "start_date", "end_date", "is_active")
+    list_filter = ("is_active", "cohort__chapter")
+    search_fields = ("name", "cohort__name")
+    inlines = (TermResourceInline,)
+
+
+@admin.register(TermResource)
+class TermResourceAdmin(admin.ModelAdmin):
+    list_display = ("title", "term", "resource_type", "created_at")
+    list_filter = ("resource_type", "term__cohort")
+    search_fields = ("title", "term__name", "description")
+
+
+@admin.register(ChangeHistory)
+class ChangeHistoryAdmin(admin.ModelAdmin):
+    list_display = ("created_at", "actor", "action", "entity_type", "entity_name", "cohort")
+    list_filter = ("action", "entity_type", "created_at")
+    search_fields = ("entity_name", "description", "actor__email", "actor__first_name", "actor__last_name")
+    readonly_fields = ("created_at", "actor", "action", "entity_type", "entity_id", "entity_name", "cohort", "description", "details")
+
+
+@admin.register(CohortActivity)
+class CohortActivityAdmin(admin.ModelAdmin):
+    list_display = ("title", "cohort", "term", "status", "target_audience", "start_date", "end_date")
+    list_filter = ("status", "target_audience", "term__cohort")
+    search_fields = ("title", "description", "cohort__name", "term__name")
+
+
+@admin.register(RolePermission)
+class RolePermissionAdmin(admin.ModelAdmin):
+    list_display = ("role", "resource", "can_create", "can_read", "can_update", "can_delete")
+    list_filter = ("role", "resource")
+    list_editable = ("can_create", "can_read", "can_update", "can_delete")
+
+
+@admin.register(UserActivityReport)
+class UserActivityReportAdmin(admin.ModelAdmin):
+    list_display = ("title", "user", "cohort", "term", "status", "hours_spent", "report_date")
+    list_filter = ("status", "progress_status", "cohort")
+    search_fields = ("title", "summary", "user__email", "user__first_name", "user__last_name")
+
+
+class TaskSubmissionInline(admin.TabularInline):
+    model = TaskSubmission
+    extra = 0
+    readonly_fields = ("user", "submitted_at", "updated_at")
+
+
+@admin.register(TermTask)
+class TermTaskAdmin(admin.ModelAdmin):
+    list_display = ("title", "term", "target_audience", "due_date", "points", "is_active")
+    list_filter = ("target_audience", "is_active", "term__cohort")
+    search_fields = ("title", "description", "term__name")
+    inlines = (TaskSubmissionInline,)
+
+
+@admin.register(TaskSubmission)
+class TaskSubmissionAdmin(admin.ModelAdmin):
+    list_display = ("task", "user", "status", "score", "submitted_at", "reviewed_by")
+    list_filter = ("status", "task__term__cohort")
+    search_fields = ("user__email", "user__first_name", "task__title")
+
+
+class QuestionResponseInline(admin.TabularInline):
+    model = QuestionResponse
+    extra = 0
+    readonly_fields = ("user", "submitted_at", "updated_at")
+
+
+@admin.register(TermQuestion)
+class TermQuestionAdmin(admin.ModelAdmin):
+    list_display = ("title", "term", "target_audience", "is_required", "due_date", "is_active")
+    list_filter = ("target_audience", "is_required", "is_active", "term__cohort")
+    search_fields = ("title", "prompt", "term__name")
+    inlines = (QuestionResponseInline,)
+
+
+@admin.register(QuestionResponse)
+class QuestionResponseAdmin(admin.ModelAdmin):
+    list_display = ("question", "user", "status", "submitted_at", "reviewed_by")
+    list_filter = ("status", "question__term__cohort")
+    search_fields = ("user__email", "user__first_name", "question__title")
+
+
+@admin.register(MentorAssignment)
+class MentorAssignmentAdmin(admin.ModelAdmin):
+    list_display = ("mentor", "mentee", "cohort", "is_active", "created_at", "assigned_by")
+    list_filter = ("is_active", "cohort")
+    search_fields = ("mentor__email", "mentor__first_name", "mentee__email", "mentee__first_name")
+
+
+
+
+

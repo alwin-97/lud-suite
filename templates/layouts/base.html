@@ -1,0 +1,26 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title_prefix %}Let Us Dream{% endblock %} | {% block title %}{% endblock %}</title>
+    <link rel="icon" type="image/png" href="{% static 'images/lud.png' %}">
+    <meta name="theme-color" content="#eff5f1">
+    <link rel="preload" href="{% static 'fonts/material-symbols-rounded.woff2' %}" as="font" type="font/woff2" crossorigin>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'css/icons.css' %}">
+    {% block vendor_styles %}{% endblock %}
+    <link rel="stylesheet" href="{% static 'css/tokens.css' %}">
+    {% block styles %}{% endblock %}
+    <link rel="stylesheet" href="{% static 'css/flash-messages.css' %}">
+    {% block head %}{% endblock %}
+</head>
+<body class="{% block body_class %}{% endblock %}">
+    {% block body %}{% endblock %}
+    {% block vendor_scripts %}{% endblock %}
+    {% block scripts %}{% endblock %}
+    <script src="{% static 'js/components/flash-messages.js' %}"></script>
+</body>
+</html>

@@ -1,0 +1,367 @@
+{% extends "layouts/admin.html" %}
+{% load ui static %}
+
+{% block title %}Activity Report · {{ target_user.get_full_name|default:target_user.email }}{% endblock %}
+
+{% block page_styles %}
+<link rel="stylesheet" href="{% static 'css/pages/activity-report.css' %}">
+{% endblock %}
+
+{% block page_scripts %}
+<script src="{% static 'js/components/print-report.js' %}"></script>
+{% endblock %}
+
+{% block page_content %}
+{% page_header eyebrow="Participant Dossier &amp; Evaluation" title="Activity Report: "|add:target_user.get_full_name|default:target_user.email description=target_user.email %}
+    <div class="u-flex u-gap-0-5 u-wrap page-heading-actions btn-no-print">
+        {% if user.is_platform_admin %}
+            <a href="{% url 'platform_user_list' %}" class="button button--secondary">
+                <i class="fi fi-rr-arrow-left" aria-hidden="true"></i> All users
+            </a>
+        {% else %}
+            <a href="{% url 'workspace_home' %}" class="button button--secondary">
+                <i class="fi fi-rr-arrow-left" aria-hidden="true"></i> My workspace
+            </a>
+        {% endif %}
+        <button type="button" data-print-report class="button button--secondary">
+            <i class="fi fi-rr-print" aria-hidden="true"></i> Print / PDF Report
+        </button>
+        {% if can_create %}
+            <a href="{% url 'user_activity_report_create' target_user.pk %}{% if selected_cohort %}?cohort={{ selected_cohort }}{% endif %}{% if selected_term %}{% if selected_cohort %}&amp;{% else %}?{% endif %}term={{ selected_term }}{% endif %}" data-form-drawer class="button button--primary">
+                <i class="fi fi-rr-plus" aria-hidden="true"></i> Prepare Activity Report
+            </a>
+        {% endif %}
+    </div>
+{% endpage_header %}
+
+{# Participant Profile Summary #}
+<div class="u-panel u-mb-1-5 u-p-1-25-1-5 card">
+    <div class="u-row-between u-wrap u-gap-1">
+        <div>
+            <div class="u-row-center u-gap-0-75 u-mb-0-35">
+                <h3 class="u-m-0 u-text-1-15 u-weight-600">
+                    {{ target_user.get_full_name|default:target_user.email }}
+                </h3>
+                {% status_badge target_user.is_active %}
+            </div>
+            <p class="u-m-0-0-5-0 u-text-0-88 u-color-muted">
+                <i class="fi fi-rr-envelope" aria-hidden="true"></i> {{ target_user.email }}
+                · Joined: {{ target_user.date_joined|date:"d M Y" }}
+            </p>
+            <div class="u-flex u-wrap u-gap-0-4 u-items-center">
+                <span class="u-weight-500 cell-note">Cohort Assignments:</span>
+                {% for membership in memberships %}
+                    <span class="u-text-0-8 role-chip">
+                        <i class="fi fi-rr-users" aria-hidden="true"></i>
+                        {{ membership.get_role_display }} · {{ membership.cohort.name }} ({{ membership.cohort.chapter.location.program.name }})
+                    </span>
+                {% empty %}
+                    <span class="muted cell-note">No active cohort memberships.</span>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+
+{# Executive KPI Metrics #}
+<section class="u-mb-1-5 stat-grid" aria-label="Activity report metrics">
+    {% include "components/stat_card.html" with value=total_targeted label="Targeted Activities" only %}
+    {% include "components/stat_card.html" with value=completed_activities label="Activities Completed" only %}
+    {% include "components/stat_card.html" with value=completion_rate|stringformat:"d"|add:"%" label="Completion Rate" only %}
+    {% include "components/stat_card.html" with value=total_reports label="Reports Prepared" only %}
+    {% include "components/stat_card.html" with value=total_hours|stringformat:".1f"|add:" hrs" label="Total Time Logged" only %}
+</section>
+
+{# Filter Bar #}
+<div class="u-panel u-mb-2 u-p-1-25 card filter-card btn-no-print">
+    <form method="get" class="u-flex u-wrap u-gap-0-8 u-items-flex-end">
+        {% if cohorts|length > 1 %}
+            <div class="u-min-width-180px">
+                <label for="cohort" class="u-block u-text-0-85 u-weight-500 u-mb-0-3">Cohort</label>
+                <select id="cohort" name="cohort" class="u-width-100 form-control">
+                    <option value="">All assigned cohorts</option>
+                    {% for c in cohorts %}
+                        <option value="{{ c.pk }}" {% if selected_cohort == c.pk|stringformat:"s" %}selected{% endif %}>{{ c.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+        {% endif %}
+
+        <div class="u-min-width-160px">
+            <label for="status" class="u-block u-text-0-85 u-weight-500 u-mb-0-3">Report Status</label>
+            <select id="status" name="status" class="u-width-100 form-control">
+                <option value="">All statuses</option>
+                <option value="approved" {% if selected_status == "approved" %}selected{% endif %}>Approved</option>
+                <option value="reviewed" {% if selected_status == "reviewed" %}selected{% endif %}>Reviewed</option>
+                <option value="submitted" {% if selected_status == "submitted" %}selected{% endif %}>Submitted</option>
+                <option value="draft" {% if selected_status == "draft" %}selected{% endif %}>Draft</option>
+            </select>
+        </div>
+
+        <div class="u-flex u-gap-0-5">
+            <button type="submit" class="button button--primary"><i class="fi fi-rr-filter" aria-hidden="true"></i> Filter</button>
+            {% if selected_cohort or selected_term or selected_status %}
+                <a href="{% url 'user_activity_report' target_user.pk %}" class="button button--secondary"><i class="fi fi-rr-cross" aria-hidden="true"></i> Clear</a>
+            {% endif %}
+        </div>
+    </form>
+</div>
+
+{# SECTION 1: Planned Cohort Activities & Milestones Matrix #}
+<section class="u-mb-2-5 section-block">
+    <div class="u-row-between u-wrap u-gap-1 u-mb-1 section-heading">
+        <div>
+            <p class="eyebrow">Curriculum Milestones</p>
+            <h2>Cohort Activities for {{ target_user.first_name|default:target_user.email }} ({{ targeted_activities|length }})</h2>
+        </div>
+    </div>
+
+    {% if targeted_activities %}
+        <div class="u-overflow-hidden u-panel card">
+            <table class="u-width-100 u-border-collapse u-text-0-88 table">
+                <thead>
+                    <tr class="u-bg-neutral-soft u-border-bottom-2px-solid-line u-text-align-left">
+                        <th class="u-table-cell">Term &amp; Cohort</th>
+                        <th class="u-table-cell">Activity / Milestone</th>
+                        <th class="u-table-cell">Target Group</th>
+                        <th class="u-table-cell">Timeline</th>
+                        <th class="u-table-cell">Status</th>
+                        <th class="u-table-cell u-text-align-right btn-no-print">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for act in targeted_activities %}
+                        <tr class="u-border-bottom-1px-solid-line">
+                            <td class="u-table-cell u-white-space-nowrap">
+                                <span class="u-text-0-75 role-chip">{{ act.term.name }}</span>
+                                <small class="u-block cell-note">{{ act.cohort.name }}</small>
+                            </td>
+                            <td class="u-table-cell">
+                                <strong class="u-color-ink">{{ act.title }}</strong>
+                                {% if act.description %}
+                                    <small class="u-block u-mt-0-2 cell-note">{{ act.description|truncatewords:15 }}</small>
+                                {% endif %}
+                            </td>
+                            <td class="u-table-cell u-white-space-nowrap">
+                                <span class="u-text-0-75 role-chip">{{ act.get_target_audience_display }}</span>
+                            </td>
+                            <td class="u-table-cell u-white-space-nowrap u-color-muted">
+                                {% if act.start_date or act.end_date %}
+                                    {{ act.start_date|date:"d M"|default:"TBD" }} – {{ act.end_date|date:"d M Y"|default:"TBD" }}
+                                {% else %}
+                                    <span class="muted">—</span>
+                                {% endif %}
+                            </td>
+                            <td class="u-table-cell u-white-space-nowrap">
+                                <span class="{{ act.status_badge_class }}">{{ act.get_status_display }}</span>
+                            </td>
+                            <td class="u-table-cell u-text-align-right u-white-space-nowrap btn-no-print">
+                                {% if act.cohort_id in create_ids %}
+                                    <a href="{% url 'user_activity_report_create' target_user.pk %}?cohort={{ act.cohort.pk }}&amp;term={{ act.term.pk }}&amp;activity={{ act.pk }}" data-form-drawer class="button button--secondary button--sm" title="Prepare report for this milestone">
+                                        <i class="fi fi-rr-plus" aria-hidden="true"></i> Report
+                                    </a>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <div class="form-card">
+            <p class="muted">No cohort activities scheduled matching this participant's active roles.</p>
+        </div>
+    {% endif %}
+</section>
+
+{# SECTION 2: Prepared Activity Reports & Submissions #}
+<section class="u-mb-2-5 section-block">
+    <div class="u-row-between u-wrap u-gap-1 u-mb-1 section-heading">
+        <div>
+            <p class="eyebrow">Logged Deliverables &amp; Progress</p>
+            <h2>Prepared Activity Reports ({{ reports|length }})</h2>
+        </div>
+        {% if can_create %}
+            <div class="page-heading-actions btn-no-print">
+                <a href="{% url 'user_activity_report_create' target_user.pk %}{% if selected_cohort %}?cohort={{ selected_cohort }}{% endif %}" data-form-drawer class="button button--primary button--sm">
+                    <i class="fi fi-rr-plus" aria-hidden="true"></i> Prepare Activity Report
+                </a>
+            </div>
+        {% endif %}
+    </div>
+
+    {% if reports %}
+        <div class="u-stack u-gap-1-25">
+            {% for rep in reports %}
+                <div class="status-edge status-edge--{{ rep.status }} u-panel u-p-1-4-1-6 u-border-left-4px-solid-status-edge card">
+                    {# Report Header #}
+                    <div class="u-flex u-items-flex-start u-justify-space-between u-wrap u-gap-1 u-mb-0-8">
+                        <div>
+                            <div class="u-row-center u-gap-0-5 u-wrap u-mb-0-3">
+                                <span class="{{ rep.status_badge_class }}">{{ rep.get_status_display }}</span>
+                                <span class="u-text-0-78 role-chip">
+                                    <i class="fi fi-rr-time-fast" aria-hidden="true"></i> {{ rep.hours_spent }} hrs logged
+                                </span>
+                                <span class="u-text-0-78 role-chip">
+                                    {{ rep.get_progress_status_display }}
+                                </span>
+                                <small class="cell-note">{{ rep.report_date|date:"d M Y" }}</small>
+                            </div>
+                            <h3 class="u-m-0 u-text-1-15 u-weight-600 u-color-ink">
+                                {{ rep.title }}
+                            </h3>
+                            <p class="u-m-0-2-0-0-0 u-text-0-85 u-color-muted">
+                                {{ rep.cohort.name }}{% if rep.term %} · {{ rep.term.name }}{% endif %}{% if rep.activity %} · Linked: <em>{{ rep.activity.title }}</em>{% endif %}
+                            </p>
+                        </div>
+
+                        {# Actions #}
+                        <div class="u-row-center u-gap-0-5 btn-no-print">
+                            {% if rep.can_review and rep.status != 'approved' %}
+                                <a href="{% url 'user_activity_report_review' target_user.pk rep.pk %}" data-form-drawer class="button button--secondary button--sm">
+                                    <i class="fi fi-rr-check" aria-hidden="true"></i> Review / Evaluate
+                                </a>
+                            {% endif %}
+                            {% if rep.can_edit %}
+                                <a href="{% url 'user_activity_report_edit' target_user.pk rep.pk %}" data-form-drawer class="button button--secondary button--sm">
+                                    <i class="fi fi-rr-pencil" aria-hidden="true"></i> Edit
+                                </a>
+                            {% endif %}
+                            {% if rep.can_delete %}
+                                <form method="post" action="{% url 'user_activity_report_delete' target_user.pk rep.pk %}" data-confirm="Delete this activity report?" class="u-inline">
+                                    {% csrf_token %}
+                                    <button type="submit" class="text-button text-button--danger" title="Delete report"><i class="fi fi-rr-trash" aria-hidden="true"></i></button>
+                                </form>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    {# Summary #}
+                    <div class="u-mb-0-9">
+                        <strong class="u-text-0-85 u-text-transform-uppercase u-letter-spacing-0-5px u-color-muted u-block u-mb-0-25">
+                            Deliverables &amp; Achievements
+                        </strong>
+                        <p class="u-m-0 u-text-0-93 u-color-ink u-line-height-1-5 u-white-space-pre-line">{{ rep.summary }}</p>
+                    </div>
+
+                    {# Reflections and Challenges #}
+                    <div class="u-grid u-grid-template-columns-fit-260 u-gap-1 u-mb-0-9">
+                        {% if rep.reflections %}
+                            <div class="u-table-cell u-bg-neutral-soft u-border-radius-6px u-border-left-3px-solid-blue">
+                                <strong class="u-text-0-82 u-color-blue u-block u-mb-0-2">
+                                    <i class="fi fi-rr-bulb" aria-hidden="true"></i> Key Learnings &amp; Reflections
+                                </strong>
+                                <p class="u-m-0 u-text-0-88 u-color-ink u-line-height-1-45 u-white-space-pre-line">{{ rep.reflections }}</p>
+                            </div>
+                        {% endif %}
+                        {% if rep.challenges %}
+                            <div class="u-table-cell u-bg-neutral-soft u-border-radius-6px u-border-left-3px-solid-warning">
+                                <strong class="u-text-0-82 u-color-warning u-block u-mb-0-2">
+                                    <i class="fi fi-rr-flag" aria-hidden="true"></i> Challenges &amp; Resolution
+                                </strong>
+                                <p class="u-m-0 u-text-0-88 u-color-ink u-line-height-1-45 u-white-space-pre-line">{{ rep.challenges }}</p>
+                            </div>
+                        {% endif %}
+                    </div>
+
+                    {# Next Steps & Attachment #}
+                    {% if rep.next_steps or rep.attachment %}
+                        <div class="u-row-between u-wrap u-gap-0-8 u-pt-0-6 u-border-top-1px-solid-line">
+                            {% if rep.next_steps %}
+                                <div class="u-flex-1 u-min-width-240px">
+                                    <strong class="u-text-0-82 u-color-muted">Next Steps:</strong>
+                                    <span class="u-text-0-88 u-color-ink u-ml-0-3">{{ rep.next_steps }}</span>
+                                </div>
+                            {% endif %}
+                            {% if rep.attachment %}
+                                <div>
+                                    <a href="{{ rep.attachment.url }}" target="_blank" rel="noopener noreferrer" class="button button--secondary button--sm">
+                                        <i class="fi fi-rr-clip" aria-hidden="true"></i>
+                                        View Attachment{% if rep.file_extension %} ({{ rep.file_extension|upper }}){% endif %}
+                                    </a>
+                                </div>
+                            {% endif %}
+                        </div>
+                    {% endif %}
+
+                    {# Reviewer Feedback #}
+                    {% if rep.feedback %}
+                        <div class="u-table-cell u-mt-0-9 u-bg-green-soft u-border-radius-6px u-border-left-3px-solid-green">
+                            <div class="u-row-between u-mb-0-25">
+                                <strong class="u-text-0-82 u-color-green">
+                                    <i class="fi fi-rr-comment-check" aria-hidden="true"></i> Reviewer Feedback
+                                </strong>
+                                {% if rep.reviewed_by %}
+                                    <small class="cell-note">Evaluated by: {{ rep.reviewed_by.get_full_name|default:rep.reviewed_by.email }}</small>
+                                {% endif %}
+                            </div>
+                            <p class="u-m-0 u-text-0-88 u-color-ink u-line-height-1-45 u-white-space-pre-line">{{ rep.feedback }}</p>
+                        </div>
+                    {% endif %}
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="form-card">
+            <p class="muted">No activity reports prepared for this participant yet.{% if can_create %} Click <strong>Prepare Activity Report</strong> above to record activities, milestones, and reflections.{% endif %}</p>
+        </div>
+    {% endif %}
+</section>
+
+{# SECTION 3: Platform Contribution & Audit Log Trail #}
+<section class="u-mb-2 section-block">
+    <div class="u-row-between u-wrap u-gap-1 u-mb-1 section-heading">
+        <div>
+            <p class="eyebrow">Engagement Footprint</p>
+            <h2>Platform Activity Trail ({{ audit_trail|length }})</h2>
+        </div>
+        <div class="page-heading-actions btn-no-print">
+            <a href="{% url 'audit_log' %}?q={{ target_user.email }}" class="button button--secondary button--sm">
+                <i class="fi fi-rr-time-past" aria-hidden="true"></i> View in central log
+            </a>
+        </div>
+    </div>
+
+    {% if audit_trail %}
+        <div class="u-overflow-hidden u-panel card">
+            <table class="u-width-100 u-border-collapse u-text-0-88 table">
+                <thead>
+                    <tr class="u-bg-neutral-soft u-border-bottom-2px-solid-line u-text-align-left">
+                        <th class="u-table-cell">Timestamp</th>
+                        <th class="u-table-cell">Action</th>
+                        <th class="u-table-cell">Target Entity</th>
+                        <th class="u-table-cell">Cohort</th>
+                        <th class="u-table-cell">Description</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for entry in audit_trail %}
+                        <tr class="u-border-bottom-1px-solid-line">
+                            <td class="u-table-cell u-white-space-nowrap u-color-muted">
+                                {{ entry.created_at|date:"d M Y, H:i" }}
+                            </td>
+                            <td class="u-table-cell u-white-space-nowrap">
+                                <span class="{{ entry.action_badge_class }}">{{ entry.get_action_display }}</span>
+                            </td>
+                            <td class="u-table-cell u-white-space-nowrap">
+                                <strong>{{ entry.entity_type }}</strong>
+                                <small class="u-block cell-note">{{ entry.entity_name|truncatechars:25 }}</small>
+                            </td>
+                            <td class="u-table-cell u-white-space-nowrap">
+                                {{ entry.cohort.name|default:"—" }}
+                            </td>
+                            <td class="u-table-cell u-color-ink">
+                                {{ entry.description }}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <div class="form-card">
+            <p class="muted">No system actions logged for this user yet.</p>
+        </div>
+    {% endif %}
+</section>
+{% endblock %}

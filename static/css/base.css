@@ -1,0 +1,126 @@
+/* Base: reset, typography, icons, buttons and inline links shared by every page. */
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    min-height: 100vh;
+    margin: 0;
+    color: var(--ink);
+    font-family: "Outfit", sans-serif;
+    background: var(--background);
+}
+
+.fi {
+    display: inline-flex;
+    line-height: 1;
+}
+
+a {
+    text-decoration: none;
+}
+
+.eyebrow {
+    margin: 0 0 0.35rem;
+    color: var(--blue);
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+}
+
+/* Buttons */
+.button {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 0.55rem 1.4rem;
+    border: 1px solid transparent;
+    border-radius: var(--radius-full);
+    font: inherit;
+    font-size: 0.88rem;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color 180ms var(--ease), box-shadow 180ms var(--ease), transform 160ms var(--ease);
+}
+
+.button .fi {
+    flex-shrink: 0;
+    font-size: 20px;
+}
+
+.button--primary {
+    color: var(--on-brand);
+    background: var(--green);
+}
+
+.button--primary:hover {
+    background: var(--green-dark);
+}
+
+.button--secondary {
+    color: var(--green-dark);
+    background: var(--green-faint);
+}
+
+.button--secondary:hover {
+    background: var(--green-soft);
+}
+
+.text-link,
+.text-button {
+    padding: 0;
+    border: 0;
+    color: var(--blue);
+    font: inherit;
+    font-size: 0.84rem;
+    font-weight: 600;
+    background: none;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.text-link .fi,
+.text-button .fi {
+    margin-right: 0.25rem;
+    font-size: 18px;
+    vertical-align: middle;
+}
+
+.text-button--danger {
+    color: var(--danger);
+}
+
+.muted {
+    color: var(--muted);
+}
+
+.button--sm {
+    min-height: 36px;
+    padding: 0.45rem 1rem;
+    font-size: 0.83rem;
+}
+
+.button--primary:hover {
+    box-shadow: var(--elevation-1);
+}
+
+:is(.button, .icon-button, .account-button, .sidebar-link, .sidebar-sublink):active {
+    transform: scale(.97);
+}
+
+.button:disabled {
+    color: var(--muted);
+    background: var(--neutral-soft);
+    box-shadow: none;
+    cursor: not-allowed;
+}
+
+.text-link:hover, .text-button:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+}
