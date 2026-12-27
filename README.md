@@ -1,50 +1,74 @@
-# LET US DREAM | Application Suite
+# Let Us Dream Admin Platform
 
-## Developer Notes
+This repository is the clean foundation for the new Let Us Dream platform. It
+currently contains only:
 
-### Python packages
+- username or email and password sign-in for administrators and authorized platform users;
+- Google authentication for all pre-authorized platform users;
+- a protected administrator dashboard and configuration portal;
+- reusable locations, chapters, and three-year cohorts;
+- cohort terms with multi-format materials (documents, images, and external URLs);
+- shared images, videos and files at program, location, chapter and cohort levels;
+- resource upload/view drawers with role-based access, parent-level sharing, and audit history;
+- cohort-level Community Leader, Mentor, and Mentee role assignments;
+- participant workspace displaying active cohort terms, syllabus documents, and learning resources;
+- support for assigning multiple roles and cohorts to one user;
+- Django's built-in administration site for managing administrator accounts and
+  Google OAuth configuration.
 
-Python packages that are required to run the project is been added into the requirements.txt file. The recommended way
-to install the packages is to install the required packages in a virtual environment. To setup a virtual environment in
-windows, follow the following steps.
+## Local setup
 
-    python.exe -m venv venv
+Shared resources uploaded at program, location, chapter and cohort levels are
+stored in `PRIVATE_RESOURCE_ROOT` (`private_resources/` by default). They are
+downloaded through authenticated views, including video range requests. Keep
+this directory outside public media/static hosting. Active members can read
+resources in their groups and their parent levels; uploads and removal require
+the relevant resource permission in a role assigned directly at that level.
+Each uploaded file may be up to 100 MB (`RESOURCE_UPLOAD_MAX_BYTES`).
 
-We recommend to use the name for the environment as venv, which is also been excluded to be tracked in GitHub. Now to
-install the required packages for the project, follow the command to install the required packages.
+Create and activate a virtual environment, then install the dependencies:
 
-    pip install -r requirements.txt
+```bash
+python -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+```
 
-Note, if there is an new package to be added to the project, install the package via pip command and then apply the pip
-freeze command and redirect the output to the requirements.txt file for updating the requirements for all the
-developers to be on the same page. The command to do the same is as follows:
+Prepare the database and create the first administrator:
 
-    pip freeze > requirements.txt
+```bash
+python manage.py migrate
+python manage.py createsuperuser
+```
 
-After installing the packages you are ready to run the project in developer environment for project updates.
+Start the development server:
 
-### Running the project
+```bash
+python manage.py runserver
+```
 
-To run the django project we have to first ensure that we have the required migrations created and applied for the
-database. The command to make the migrations and update the database structure for the project includes the following
-steps.
+The platform login is available at `/`, the authenticated dashboard at
+`/dashboard/`, application configuration at `/admin/configuration/`, user access
+management at `/admin/users/`, and Django administration at `/django-admin/`.
 
-1. Checking for migrations
+For deployed environments, set `DJANGO_SECRET_KEY`, `DJANGO_DEBUG=false`, and
+`DJANGO_ALLOWED_HOSTS` (a comma-separated host list). The defaults are intended
+for local development only.
 
-         python manage.py makemigrations
+## Authentication
 
-2. Applying the migrations to database
+Administrators can set a username and password in **Users → Add user** or
+**Edit access**. The username defaults to the email address. Leaving both password
+fields blank keeps an existing password unchanged. New users without a password
+can sign in with Google once the provider is configured in Django administration.
 
-         python manage.py migrate
+Both methods require an active account and either administrator access or an
+active membership in an active program, location, chapter or cohort. Public
+signup is disabled. Administrators land on the dashboard and members in their
+workspace.
 
-3. Populating seed / configuration data
+## Tests
 
-   After migrations are applied, run the following command to populate the configuration master data (schools, locations,
-   chapters, academic cycles, programmes, statuses, session types, rating domains, domain indicators, rating scales,
-   mood categories, reference content, and template configs). The command is idempotent — running it multiple times will
-   never create duplicate records.
-
-         python manage.py seed_config_data
-
-Inorder to make the migrations apply, there should be migrations folder and the \____init____.py files to be present in
-the apps that are present in the project, this folder and file might have been removed from tracking to GitHub.
+```bash
+python manage.py test
+```

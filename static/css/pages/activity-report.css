@@ -1,0 +1,20 @@
+@media print {
+    .app-bar, .admin-sidebar, .site-footer, .page-heading-actions, .filter-card, .btn-no-print {
+        display: none !important;
+    }
+    .admin-main, .admin-surface, .admin-content {
+        margin: 0 !important;
+        padding: 0 !important;
+        background: white !important;
+    }
+    .card {
+        border: 1px solid var(--line-strong) !important;
+        box-shadow: none !important;
+        break-inside: avoid;
+    }
+    body {
+        font-size: 11pt;
+        color: black !important;
+        background: white !important;
+    }
+}

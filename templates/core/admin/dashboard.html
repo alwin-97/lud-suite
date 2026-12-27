@@ -1,137 +1,65 @@
-{% extends 'core/admin/base_admin.html' %}
+{% extends "layouts/admin.html" %}
+{% load ui %}
 
 {% block title %}Dashboard{% endblock %}
 
-{% block breadcrumb %}
-<nav aria-label="breadcrumb"><ol class="breadcrumb mb-0"><li class="breadcrumb-item active"><i class="fa-solid fa-house fa-sm me-1"></i>Dashboard</li></ol></nav>
-{% endblock %}
+{% block body_class %}dashboard-page{% endblock %}
 
 {% block page_content %}
-<div class="page-header">
-    <h1>Dashboard</h1>
-    <p>System overview and quick access to management tools.</p>
-</div>
+{% page_header eyebrow="Admin dashboard" title=title description="Manage programs, people and activity across Let Us Dream." %}{% endpage_header %}
 
-<!-- Stat row -->
-<div class="row g-3 mb-4">
-    <div class="col-6 col-md-4 col-xl-2"><div class="stat-card"><div class="stat-value text-primary">{{ total_users }}</div><div class="stat-label">Total Users</div></div></div>
-    <div class="col-6 col-md-4 col-xl-2"><div class="stat-card"><div class="stat-value" style="color:#059669">{{ total_mentees }}</div><div class="stat-label">Active Mentees</div></div></div>
-    <div class="col-6 col-md-4 col-xl-2"><div class="stat-card"><div class="stat-value" style="color:#4f6ef7">{{ total_mentors }}</div><div class="stat-label">Mentors</div></div></div>
-    <div class="col-6 col-md-4 col-xl-2"><div class="stat-card"><div class="stat-value" style="color:#d97706">{{ total_schools }}</div><div class="stat-label">Schools</div></div></div>
-    <div class="col-6 col-md-4 col-xl-2"><div class="stat-card"><div class="stat-value text-secondary">{{ total_chapters }}</div><div class="stat-label">Chapters</div></div></div>
-    <div class="col-6 col-md-4 col-xl-2"><div class="stat-card"><div class="stat-value text-dark">{{ total_assessments }}</div><div class="stat-label">Assessments</div></div></div>
-</div>
+<section class="stat-grid platform-totals" aria-label="Platform totals">
+    {% url 'program_list' as programs_url %}{% url 'location_list' as locations_url %}
+    {% url 'chapter_list' as chapters_url %}{% url 'cohort_list' as cohorts_url %}
+    {% url 'platform_user_list' as users_url %}
+    {% include "components/stat_card.html" with icon="programs" value=program_count label="Active programs" href=programs_url only %}
+    {% include "components/stat_card.html" with icon="location" value=location_count label="Active locations" href=locations_url only %}
+    {% include "components/stat_card.html" with icon="chapters" value=chapter_count label="Active chapters" href=chapters_url only %}
+    {% include "components/stat_card.html" with icon="users-alt" value=cohort_count label="Active cohorts" href=cohorts_url only %}
+    {% include "components/stat_card.html" with icon="activities" value=activity_count label="Planned activities" href=cohorts_url only %}
+    {% include "components/stat_card.html" with icon="user" value=user_count label="Provisioned users" href=users_url only %}
+</section>
 
-<div class="row g-3 mb-4">
-    <div class="col-6 col-md-3"><div class="stat-card"><div class="stat-value" style="color:#0e9384">{{ total_volunteers }}</div><div class="stat-label">Volunteers</div></div></div>
-    <div class="col-6 col-md-3"><div class="stat-card"><div class="stat-value" style="color:#0b5d52">{{ total_assignments }}</div><div class="stat-label">Mentor Assignments</div></div></div>
-    <div class="col-6 col-md-3"><div class="stat-card"><div class="stat-value" style="color:#2563eb">{{ volunteer_reporting_assignments }}</div><div class="stat-label">Reporting Maps</div></div></div>
-    <div class="col-6 col-md-3"><div class="stat-card"><div class="stat-value" style="color:#dc2626">{{ unmapped_volunteers }}</div><div class="stat-label">Unmapped Volunteers</div></div></div>
-</div>
+<section class="section-block">
+    {% include "components/section_heading.html" with eyebrow="Get started" title="Administration" only %}
+    <div class="action-grid dashboard-actions">
+        {% url 'configuration_home' as configuration_url %}{% url 'platform_user_list' as users_url %}{% url 'audit_log' as audit_url %}
+        {% include "components/link_card.html" with href=configuration_url icon="settings" title="Application configuration" text="Manage programs, locations, chapters and cohorts." only %}
+        {% include "components/link_card.html" with href=users_url icon="users" title="User access" text="Add people and assign cohort roles." only %}
+        {% include "components/link_card.html" with href=audit_url icon="time-past" title="Audit trail & logs" text="Review membership changes and uploads." only %}
+    </div>
+</section>
 
-<div class="row g-3 mb-4">
-    <div class="col-6 col-md-6"><div class="stat-card"><div class="stat-value" style="color:#7c3aed">{{ approved_reports }}</div><div class="stat-label">Approved Reports</div></div></div>
-    <div class="col-6 col-md-6"><div class="stat-card"><div class="stat-value" style="color:#9333ea">{{ approved_transcripts }}</div><div class="stat-label">Approved Transcripts</div></div></div>
-</div>
-
-{% if active_cycle %}
-<div class="alert alert-info py-2 px-3 mb-4" style="font-size:.85rem; border-radius:10px;">
-    <i class="fa-solid fa-calendar-check me-1"></i>
-    <strong>Active Cycle:</strong> {{ active_cycle.year_label }}
-    ({{ active_cycle.start_date|date:"M d, Y" }} &ndash; {{ active_cycle.end_date|date:"M d, Y" }})
-</div>
+{% if recent_history %}
+<section class="section-block">
+    <div class="u-row-between u-wrap u-gap-1 section-heading">
+        <div>
+            <p class="eyebrow">Audit &amp; Review</p>
+            <h2>Recent activity</h2>
+        </div>
+        <div class="page-heading-actions">
+            <a href="{% url 'audit_log' %}" class="button button--secondary button--sm">
+                <i class="fi fi-rr-time-past" aria-hidden="true"></i> View complete audit log
+            </a>
+        </div>
+    </div>
+    <div class="activity-list">
+        {% for item in recent_history %}
+            <div class="activity-entry">
+                <div class="u-row-center u-gap-0-75">
+                    <span class="{{ item.action_badge_class }}">{{ item.get_action_display }}</span>
+                    <div>
+                        <strong class="u-text-0-92 u-color-ink">{{ item.entity_type }}: {{ item.entity_name }}</strong>
+                        <p class="u-m-0-15-0-0-0 u-text-0-84 u-color-muted">{{ item.description }}</p>
+                    </div>
+                </div>
+                <div class="u-text-align-right">
+                    <small class="u-block cell-note">{{ item.created_at|date:"d M Y, H:i" }}</small>
+                    <small class="cell-note">By: <strong>{{ item.actor_name }}</strong></small>
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+</section>
 {% endif %}
-
-<!-- Quick actions -->
-<div class="row g-3 mb-4">
-    <div class="col-6 col-md-4 col-lg-3"><a href="{% url 'manage_user' %}" class="action-card"><i class="fa-solid fa-users"></i><div class="action-title">Users</div><div class="action-desc">Add, edit or remove</div></a></div>
-    <div class="col-6 col-md-4 col-lg-3"><a href="{% url 'manage_mentee_assignments' %}" class="action-card"><i class="fa-solid fa-user-group"></i><div class="action-title">Mentee Assign</div><div class="action-desc">Map mentees to mentors</div></a></div>
-    <div class="col-6 col-md-4 col-lg-3"><a href="{% url 'admin_config_home' %}" class="action-card"><i class="fa-solid fa-sliders"></i><div class="action-title">Configuration</div><div class="action-desc">Schools, chapters & more</div></a></div>
-    <div class="col-6 col-md-4 col-lg-3"><a href="{% url 'bulk_upload_mentees' %}" class="action-card"><i class="fa-solid fa-file-import"></i><div class="action-title">Import Mentees</div><div class="action-desc">Bulk CSV / Excel upload</div></a></div>
-    <div class="col-6 col-md-4 col-lg-3"><a href="{% url 'admin_notifications' %}" class="action-card"><i class="fa-solid fa-bell"></i><div class="action-title">Notifications</div><div class="action-desc">Send announcements</div></a></div>
-    <div class="col-6 col-md-4 col-lg-3"><a href="{% url 'manage_assignment' %}" class="action-card"><i class="fa-solid fa-link"></i><div class="action-title">Endorser Assign</div><div class="action-desc">Mentor-endorser mapping</div></a></div>
-    <div class="col-6 col-md-4 col-lg-3"><a href="{% url 'manage_volunteer_reporting_assignments' %}" class="action-card"><i class="fa-solid fa-map-location-dot"></i><div class="action-title">Volunteer Reporting Map</div><div class="action-desc">Assign programme, location, endorser</div></a></div>
-    <div class="col-6 col-md-4 col-lg-3"><a href="{% url 'manage_work_items' %}" class="action-card"><i class="fa-solid fa-list-check"></i><div class="action-title">Work Items</div><div class="action-desc">Assign and track user tasks</div></a></div>
-    <div class="col-6 col-md-4 col-lg-3"><a href="{% url 'mentor_mentee_list' %}" class="action-card"><i class="fa-solid fa-users-line"></i><div class="action-title">View Mentees</div><div class="action-desc">Browse mentee profiles</div></a></div>
-    <div class="col-6 col-md-4 col-lg-3"><a href="{% url 'mentee_upload_log' %}" class="action-card"><i class="fa-solid fa-clipboard-list"></i><div class="action-title">Upload Logs</div><div class="action-desc">Import history & errors</div></a></div>
-    <div class="col-6 col-md-4 col-lg-3"><a href="{% url 'export_reflective_reports' %}" class="action-card" target="_blank"><i class="fa-solid fa-file-excel"></i><div class="action-title">Export Reports</div><div class="action-desc">Download reflective reports</div></a></div>
-    <div class="col-6 col-md-4 col-lg-3"><a href="{% url 'export_work_diaries' %}" class="action-card" target="_blank"><i class="fa-solid fa-file-excel"></i><div class="action-title">Export Diaries</div><div class="action-desc">Download volunteer diaries</div></a></div>
-</div>
-
-<div class="alert alert-light border mb-4" style="font-size:.85rem; border-radius:10px;">
-    <i class="fa-solid fa-layer-group me-1"></i>
-    <strong>Admin scope:</strong> repository oversight covers {{ repository_assets }} asset{{ repository_assets|pluralize }}, and {{ volunteer_reporting_assignments }} volunteer reporting map{{ volunteer_reporting_assignments|pluralize }} are currently configured.
-</div>
-
-<!-- Charts -->
-<div class="row g-3 mb-4">
-    <div class="col-lg-4">
-        <div class="chart-box"><h3>Infrastructure</h3><canvas id="overviewChart" style="max-height:220px;"></canvas></div>
-    </div>
-    <div class="col-lg-4">
-        <div class="chart-box"><h3>Endorser Status</h3><canvas id="endorserChart" style="max-height:220px;"></canvas></div>
-    </div>
-    <div class="col-lg-4">
-        <div class="chart-box"><h3>User Composition</h3><canvas id="mentorEndorserChart" style="max-height:220px;"></canvas></div>
-    </div>
-</div>
-
-<!-- Feed row -->
-<div class="row g-3">
-    <div class="col-lg-6">
-        <div class="panel">
-            <div class="panel-header"><h2><i class="fa-solid fa-bell me-2 opacity-50"></i>Recent Notifications</h2></div>
-            {% if recent_notifications %}
-                {% for n in recent_notifications %}
-                <div class="feed-item">
-                    <div>
-                        <div class="feed-title">{{ n.subject|default:"Notification" }}</div>
-                        <div class="feed-sub">{{ n.message|truncatewords:18 }}</div>
-                        <span class="badge bg-light text-dark border mt-1" style="font-size:.7rem">{{ n.get_target_group_display }}</span>
-                    </div>
-                    <div class="feed-time">{{ n.created_at|timesince }} ago</div>
-                </div>
-                {% endfor %}
-            {% else %}
-            <div class="empty-state"><i class="fa-solid fa-bell-slash d-block"></i>No notifications yet.</div>
-            {% endif %}
-        </div>
-    </div>
-    <div class="col-lg-6">
-        <div class="panel">
-            <div class="panel-header"><h2><i class="fa-solid fa-file-import me-2 opacity-50"></i>Recent Uploads</h2></div>
-            {% if recent_uploads %}
-                {% for log in recent_uploads %}
-                <div class="feed-item">
-                    <div>
-                        <div class="feed-title">{{ log.file_name }}</div>
-                        <div class="feed-sub">
-                            <span class="text-success">{{ log.success_count }} added</span>
-                            {% if log.error_count %}<span class="text-danger ms-2">{{ log.error_count }} errors</span>{% endif %}
-                        </div>
-                    </div>
-                    <div class="feed-time">{{ log.created_at|timesince }} ago</div>
-                </div>
-                {% endfor %}
-            {% else %}
-            <div class="empty-state"><i class="fa-solid fa-file-circle-xmark d-block"></i>No uploads yet.</div>
-            {% endif %}
-        </div>
-    </div>
-</div>
-{% endblock %}
-
-{% block extra_js %}
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-    Chart.defaults.font.family = "'Inter', sans-serif";
-    Chart.defaults.color = '#6b7280';
-    const c = { primary:'#0b5d52', secondary:'#6b7280', success:'#10b981', warning:'#d97706', info:'#0e9384', light:'#e5e7eb' };
-    const opts = (cut) => ({ responsive:true, maintainAspectRatio:false, cutout:cut, plugins:{ legend:{ position:'bottom', labels:{ usePointStyle:true, padding:14, font:{size:11} } } } });
-
-    new Chart(document.getElementById('endorserChart'),   { type:'doughnut', data:{ labels:['Assigned','Unassigned'], datasets:[{ data:[{{ assigned_endorsers }},{{ unassigned_endorsers }}], backgroundColor:[c.success,c.light], borderWidth:0 }] }, options:opts('68%') });
-    new Chart(document.getElementById('mentorEndorserChart'), { type:'pie', data:{ labels:['Mentors','Endorsers','Mentees'], datasets:[{ data:[{{ total_mentors }},{{ total_endorsers }},{{ total_mentees }}], backgroundColor:[c.primary,c.warning,c.success], borderWidth:0 }] }, options:opts(0) });
-    new Chart(document.getElementById('overviewChart'),   { type:'doughnut', data:{ labels:['Schools','Chapters','Locations','Programmes'], datasets:[{ data:[{{ total_schools }},{{ total_chapters }},{{ total_locations }},{{ total_programmes }}], backgroundColor:[c.info,c.secondary,c.warning,c.success], borderWidth:0 }] }, options:opts('58%') });
-});
-</script>
 {% endblock %}

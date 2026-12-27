@@ -1,0 +1,48 @@
+{% extends "layouts/admin.html" %}
+{% load ui %}
+
+{% block title %}Users{% endblock %}
+{% block vendor_styles %}{% include "components/vendor/datatables.html#styles" %}{% endblock %}
+{% block vendor_scripts %}{% include "components/vendor/datatables.html#scripts" %}{% endblock %}
+
+{% block page_content %}
+{% page_header eyebrow="Access management" title="Platform users" description="Manage memberships and sign-in credentials for platform users." %}
+    {% include "components/table_filters.html" with table_id="users-table" fields="Role,Program,Cohort,Status" only %}
+    <a href="{% url 'platform_user_create' %}" data-form-drawer class="button button--primary"><i class="fi fi-rr-plus" aria-hidden="true"></i> Add user</a>
+{% endpage_header %}
+
+{% data_table id="users-table" empty="No users have been provisioned yet." %}
+    <thead><tr><th>User</th><th>Memberships and roles</th><th>Status</th><th class="actions-column">Actions</th></tr></thead>
+    <tbody>
+        {% for platform_user in platform_users %}
+            <tr data-filter-status="{% if platform_user.is_active %}Active{% else %}Inactive{% endif %}">
+                <td><strong>{{ platform_user.get_full_name|default:platform_user.email }}</strong><small class="cell-note">{{ platform_user.email }}</small>{% if platform_user.username != platform_user.email %}<small class="cell-note">Username: {{ platform_user.username }}</small>{% endif %}</td>
+                <td>
+                    <div class="role-list">
+                        {% for membership in platform_user.cohort_memberships.all %}
+                            <span class="role-chip" data-filter-role="{{ membership.get_role_display }}" data-filter-program="{{ membership.cohort.chapter.location.program.name }}" data-filter-cohort="{{ membership.cohort.name }} · {{ membership.cohort.chapter }}">{{ membership.get_role_display }} · {{ membership.cohort.name }}</span>
+                        {% empty %}
+                            {% if not platform_user.scope_memberships.all %}
+                            <span class="muted" data-filter-role="No roles assigned" data-filter-program="No program assigned" data-filter-cohort="No cohort assigned">No roles assigned</span>
+                            {% endif %}
+                        {% endfor %}
+                        {% for membership in platform_user.scope_memberships.all %}
+                            <span class="role-chip" data-filter-role="{{ membership.get_role_display }}" data-filter-program="{{ membership.program_name }}" data-filter-cohort="No cohort assigned">{{ membership.get_role_display }} · {{ membership.scope_label }}</span>
+                        {% endfor %}
+                    </div>
+                </td>
+                <td>{% status_badge platform_user.is_active %}</td>
+                <td class="table-actions">
+                    <a href="{% url 'user_activity_report' platform_user.pk %}" class="button button--secondary button--sm" title="View &amp; Prepare Activity Report">
+                        <i class="fi fi-rr-document-signed" aria-hidden="true"></i> Activity Report
+                    </a>
+                    <a href="{% url 'platform_user_edit' platform_user.pk %}" data-form-drawer class="button button--secondary button--sm">
+                        <i class="fi fi-rr-pencil" aria-hidden="true"></i> Edit access
+                    </a>
+                    <a href="{% url 'audit_log' %}?user={{ platform_user.pk }}" class="text-link">History</a>
+                </td>
+            </tr>
+        {% endfor %}
+    </tbody>
+{% enddata_table %}
+{% endblock %}
