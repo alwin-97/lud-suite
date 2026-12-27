@@ -1,107 +1,83 @@
-{% extends 'base.html' %}
-{% load static %}
-{% load socialaccount %}
+{% extends "layouts/base.html" %}
+{% load static socialaccount %}
 
-{% block title %}
-Login
-{% endblock title %}
+{% block title %}Sign in{% endblock %}
+{% block body_class %}login-page{% endblock %}
 
-{% block body_class %}login-page{% endblock body_class %}
+{% block styles %}
+    <link rel="stylesheet" href="{% static 'css/base.css' %}">
+    <link rel="stylesheet" href="{% static 'css/pages/login.css' %}">
+    <link rel="stylesheet" href="{% static 'css/footer.css' %}">
+{% endblock %}
 
-{% block links %}
-<link rel="stylesheet" href="{% static 'css/login.css' %}">
-{% endblock links %}
-
-{% block content %}
+{% block body %}
 <main class="login-shell">
-    <section class="login-hero">
-        <div class="login-hero__backdrop"></div>
-        <div class="login-hero__content">
-            <div class="login-kicker">Let Us Dream</div>
-            <h1 class="login-title">One suite for mentoring, tracking, and program delivery.</h1>
-            <p class="login-lead">
-                Manage DIP and YCLP workflows from one place. Track mentee progress, guide mentor activity,
-                review assessments, and keep every program update visible to the right people.
+    <section class="login-intro" aria-labelledby="welcome-title">
+        {% include "components/brand_mark.html" with variant="login" only %}
+        <div>
+            <h1 id="welcome-title">One community. Shared progress.</h1>
+            <p class="intro-copy">
+                Access your cohorts, learning materials and activity reports in one place.
             </p>
-
-            <div class="login-feature-grid">
-                <article class="login-feature-card">
-                    <span class="login-feature-icon"><i class="fa-solid fa-users"></i></span>
-                    <div>
-                        <h2>Role-based workspaces</h2>
-                        <p>Separate views for admins, mentors, mentees, volunteers, and endorsers.</p>
-                    </div>
-                </article>
-                <article class="login-feature-card">
-                    <span class="login-feature-icon"><i class="fa-solid fa-chart-line"></i></span>
-                    <div>
-                        <h2>Progress visibility</h2>
-                        <p>Objectives, year plans, assessments, and exports stay connected.</p>
-                    </div>
-                </article>
-                <article class="login-feature-card">
-                    <span class="login-feature-icon"><i class="fa-solid fa-clipboard-check"></i></span>
-                    <div>
-                        <h2>Structured reviews</h2>
-                        <p>Capture ratings, mentor guidance, remarks, and audit history in one flow.</p>
-                    </div>
-                </article>
-            </div>
-
-            <div class="login-highlight">
-                <div class="login-highlight__label">Inside the suite</div>
-                <div class="login-highlight__items">
-                    <span>DIP Mentee Tracker</span>
-                    <span>YCLP Reflexive Reports</span>
-                    <span>Assignment Management</span>
-                    <span>Configurable Assessment Models</span>
-                </div>
-            </div>
         </div>
     </section>
 
-    <aside class="login-panel">
+    <section class="login-panel" aria-labelledby="sign-in-title">
         <div class="login-card">
-            <div class="login-card__content">
-                <div class="login-brand">
-                    <img src="{% static 'images/lud.png' %}" alt="Let Us Dream Logo" class="login-brand__logo">
-                    <div>
-                        <div class="login-brand__title">Application Suite</div>
-                        <div class="login-brand__subtitle">Access your Let Us Dream ecosystem</div>
-                    </div>
-                </div>
-
-                <div class="login-copy">
-                    <h2>Sign in with your Google account</h2>
-                    <p>
-                        Use Google to continue. Your role and assigned workspace will determine the dashboard you
-                        land on after sign-in.
-                    </p>
-                </div>
-
-                {% if messages %}
-                <div class="login-alerts">
-                    {% for message in messages %}
-                    <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show text-start mb-2"
-                        role="alert">
-                        {{ message }}
-                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                    </div>
-                    {% endfor %}
-                </div>
+            <div class="login-mobile-brand">{% include "components/brand_mark.html" with variant="login" only %}</div>
+            <p class="eyebrow">Welcome back</p>
+            <h2 id="sign-in-title">Sign in to your account</h2>
+            <p class="login-copy">
+                {% if google_login_enabled %}
+                    Use the account registered by your administrator.
+                {% else %}
+                    Enter your username or email and password.
                 {% endif %}
+            </p>
 
-                <a href="{% provider_login_url 'google' %}" class="google-btn">
-                    <img src="{% static 'images/icons/g-logo.png' %}" alt="Google Logo" class="google-logo">
+            {% include "components/flash_messages.html" with messages=messages variant="auth" only %}
+
+            {% if google_login_enabled %}
+                <p class="preferred-label">Recommended sign-in</p>
+                <a href="{% provider_login_url 'google' %}" class="google-button google-button--primary">
+                    <img src="{% static 'images/icons/g-logo.png' %}" alt="">
                     <span>Continue with Google</span>
                 </a>
-
-                <div class="login-note">
-                    Access is provisioned by the program team. If your account is missing a role or you cannot reach
-                    the correct dashboard, contact an administrator.
+            {% else %}
+                <div class="provider-notice">
+                    Google sign-in has not been configured yet.
                 </div>
-            </div>
+            {% endif %}
+
+            <details class="credential-fallback" {% if not google_login_enabled or request.GET.method == "password" %}open{% endif %}>
+                <summary>
+                    <i class="fi fi-rr-lock" aria-hidden="true"></i>
+                    <span>Sign in with a password</span>
+                    <i class="fi fi-rr-angle-small-down" aria-hidden="true"></i>
+                </summary>
+
+                <form method="post" class="login-form">
+                    {% csrf_token %}
+                    <label for="username">Username or email</label>
+                    <input id="username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+
+                    <label for="password">Password</label>
+                    <div class="password-field">
+                        <input id="password" name="password" type="password" autocomplete="current-password" required>
+                        <button type="button" class="password-toggle" aria-label="Show password" aria-controls="password" hidden>
+                            <i class="fi fi-rr-eye" aria-hidden="true"></i>
+                        </button>
+                    </div>
+
+                    <button type="submit" class="button button--primary">Sign in with password</button>
+                </form>
+            </details>
         </div>
-    </aside>
+    </section>
 </main>
-{% endblock content %}
+{% include "components/shell/site_footer.html" with APP_VERSION=APP_VERSION only %}
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'js/components/password-toggle.js' %}"></script>
+{% endblock %}
