@@ -61,45 +61,24 @@ class UserActivityReportForm(StyledModelForm):
             ),
         }
 
-    def __init__(self, *args, target_user=None, fixed_cohort=None, is_reviewer=False, **kwargs):
+    def __init__(self, *args, target_user=None, allowed_ids=None, is_reviewer=False, **kwargs):
         super().__init__(*args, **kwargs)
         self.target_user = target_user
 
-        if target_user:
-            # Only cohorts the user actively belongs to
-            user_cohorts = Cohort.objects.filter(
-                memberships__user=target_user,
-                memberships__is_active=True,
-            ).distinct().select_related("chapter", "chapter__location", "chapter__location__program")
-            self.fields["cohort"].queryset = user_cohorts
-            if user_cohorts.count() == 1 and not self.initial.get("cohort"):
-                self.initial["cohort"] = user_cohorts.first()
+        cohorts = Cohort.objects.filter(pk__in=allowed_ids or ())
+        self.fields["cohort"].queryset = cohorts
+        if not self.initial.get("cohort") and cohorts.count() == 1:
+            self.initial["cohort"] = cohorts.first().pk
 
-        selected_cohort = fixed_cohort or (
-            self.data.get("cohort")
-            or getattr(self.instance, "cohort", None)
-            or self.initial.get("cohort")
-        )
-        if isinstance(selected_cohort, (int, str)) and str(selected_cohort).isdigit():
-            selected_cohort = Cohort.objects.filter(pk=int(selected_cohort)).first()
-
-        if selected_cohort:
-            self.fields["term"].queryset = Term.objects.filter(
-                cohort=selected_cohort, is_active=True
-            ).order_by("sequence")
-            self.fields["activity"].queryset = CohortActivity.objects.filter(
-                cohort=selected_cohort
-            ).order_by("term__sequence", "sequence", "title")
-        elif target_user:
-            self.fields["term"].queryset = Term.objects.filter(
-                cohort__in=self.fields["cohort"].queryset, is_active=True
-            ).order_by("cohort", "sequence")
-            self.fields["activity"].queryset = CohortActivity.objects.filter(
-                cohort__in=self.fields["cohort"].queryset
-            ).order_by("cohort", "term__sequence", "sequence")
-        else:
-            self.fields["term"].queryset = Term.objects.filter(is_active=True).order_by("cohort", "sequence")
-            self.fields["activity"].queryset = CohortActivity.objects.all().order_by("cohort", "sequence")
+        selected = self.data.get("cohort") if self.is_bound else self.initial.get("cohort")
+        if selected:
+            cohorts = cohorts.filter(pk=selected) if str(selected).isdecimal() else cohorts.none()
+        self.fields["term"].queryset = Term.objects.filter(
+            cohort__in=cohorts, is_active=True
+        ).order_by("cohort", "sequence")
+        self.fields["activity"].queryset = CohortActivity.objects.filter(
+            cohort__in=cohorts
+        ).order_by("cohort", "term__sequence", "sequence")
 
         # By default non-reviewers only see draft / submitted
         if not is_reviewer:
@@ -107,6 +86,13 @@ class UserActivityReportForm(StyledModelForm):
                 (UserActivityReport.Status.SUBMITTED, "Submit Report for Review"),
                 (UserActivityReport.Status.DRAFT, "Save as Draft"),
             ]
+
+    def clean(self):
+        data = super().clean()
+        activity, term = data.get("activity"), data.get("term")
+        if activity and term and activity.term_id != term.pk:
+            self.add_error("activity", "Select an activity from the selected term.")
+        return data
 
     def save(self, commit=True):
         if self.target_user and not self.instance.user_id:

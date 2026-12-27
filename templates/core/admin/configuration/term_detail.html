@@ -25,12 +25,12 @@
     {% include "components/stat_card.html" with value=activities|length label="Activities" only %}
 </section>
 
-<div class="card" style="margin-bottom: var(--space-6, 1.5rem); padding: 1.25rem 1.5rem; background: var(--surface); border: 1px solid var(--line); border-radius: 8px;">
-    <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem;">
+<div class="u-panel u-mb-space u-p-1-25-1-5 card">
+    <div class="u-row-between u-wrap u-gap-0-75">
         <div>
             {% status_badge term.is_active %}
             {% if term.start_date or term.end_date %}
-                <span style="margin-left: 0.75rem; color: var(--muted); font-size: 0.9rem;">
+                <span class="u-ml-0-75 u-color-muted u-text-0-9">
                     <i class="fi fi-rr-calendar" aria-hidden="true"></i>
                     Schedule: <strong>{{ term.start_date|date:"d M Y"|default:"TBD" }}</strong> to <strong>{{ term.end_date|date:"d M Y"|default:"TBD" }}</strong>
                 </span>
@@ -44,7 +44,7 @@
         {% endif %}
     </div>
     {% if term.description %}
-        <p style="margin-top: 0.75rem; color: var(--ink); font-size: 0.95rem; line-height: 1.5;">{{ term.description }}</p>
+        <p class="u-mt-0-75 u-color-ink u-text-0-95 u-line-height-1-5">{{ term.description }}</p>
     {% endif %}
 </div>
 {% endwith %}
@@ -77,23 +77,23 @@
             <h2>Documents ({{ documents|length }})</h2>
         </div>
     </div>
-    <div class="resources-list" style="display: flex; flex-direction: column; gap: 0.75rem;">
+    <div class="u-stack u-gap-0-75 resources-list">
         {% for doc in documents %}
-            <div class="card" style="display: flex; align-items: center; justify-content: space-between; padding: 1rem 1.25rem; border: 1px solid var(--line); border-radius: 8px; background: var(--surface);">
-                <div style="display: flex; align-items: center; gap: 1rem;">
-                    <div style="width: 42px; height: 42px; border-radius: 8px; background: var(--blue-soft, #e2edf9); color: var(--blue, #1a67b8); display: flex; align-items: center; justify-content: center; font-size: 1.25rem;">
+            <div class="u-row-between u-p-1-1-25 u-panel card">
+                <div class="u-row-center u-gap-1">
+                    <div class="u-row-center u-width-42px u-height-42px u-border-radius-8px u-bg-blue-soft u-color-blue u-justify-center u-text-1-25">
                         <i class="fi fi-rr-document" aria-hidden="true"></i>
                     </div>
                     <div>
-                        <strong style="display: block; font-size: 0.95rem;">{{ doc.title }}</strong>
+                        <strong class="u-block u-text-0-95">{{ doc.title }}</strong>
                         <small class="cell-note">
-                            {% if doc.file_extension %}<span class="role-chip" style="font-size: 0.75rem; text-transform: uppercase;">{{ doc.file_extension }}</span>{% endif %}
+                            {% if doc.file_extension %}<span class="u-text-0-75 u-text-transform-uppercase role-chip">{{ doc.file_extension }}</span>{% endif %}
                             Uploaded {{ doc.created_at|date:"d M Y, H:i" }}
                             {% if doc.description %} · {{ doc.description }}{% endif %}
                         </small>
                     </div>
                 </div>
-                <div style="display: flex; align-items: center; gap: 0.75rem;">
+                <div class="u-row-center u-gap-0-75">
                     {% if doc.file %}
                         <a href="{{ doc.file.url }}" class="button button--secondary button--sm" download target="_blank" rel="noopener noreferrer">
                             <i class="fi fi-rr-download" aria-hidden="true"></i> Download
@@ -121,21 +121,21 @@
             <h2>Images ({{ images|length }})</h2>
         </div>
     </div>
-    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 1rem;">
+    <div class="u-grid u-grid-template-columns-fill-240 u-gap-1">
         {% for img in images %}
-            <div class="card" style="overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); display: flex; flex-direction: column;">
+            <div class="u-stack u-overflow-hidden u-panel card">
                 {% if img.file %}
-                    <div style="height: 160px; background: #f0f4f7; overflow: hidden; display: flex; align-items: center; justify-content: center;">
-                        <img src="{{ img.file.url }}" alt="{{ img.title }}" style="width: 100%; height: 100%; object-fit: cover;">
+                    <div class="u-row-center u-height-160px u-bg-row-hover u-overflow-hidden u-justify-center">
+                        <img src="{{ img.file.url }}" alt="{{ img.title }}" class="u-width-100 u-height-100 u-object-fit-cover">
                     </div>
                 {% endif %}
-                <div style="padding: 1rem; flex: 1; display: flex; flex-direction: column; justify-content: space-between;">
+                <div class="u-stack u-p-1 u-flex-1 u-justify-space-between">
                     <div>
-                        <strong style="display: block; font-size: 0.95rem; margin-bottom: 0.25rem;">{{ img.title }}</strong>
-                        {% if img.description %}<p style="font-size: 0.85rem; color: var(--muted); margin: 0 0 0.5rem 0;">{{ img.description }}</p>{% endif %}
-                        <small class="cell-note" style="display: block; margin-bottom: 0.75rem;">{{ img.created_at|date:"d M Y" }}</small>
+                        <strong class="u-block u-text-0-95 u-mb-0-25">{{ img.title }}</strong>
+                        {% if img.description %}<p class="u-text-0-85 u-color-muted u-m-0-0-5-0">{{ img.description }}</p>{% endif %}
+                        <small class="u-block u-mb-0-75 cell-note">{{ img.created_at|date:"d M Y" }}</small>
                     </div>
-                    <div style="display: flex; align-items: center; justify-content: space-between; pt-2; border-top: 1px solid var(--line); padding-top: 0.5rem;">
+                    <div class="u-row-between u-border-top-1px-solid-line u-pt-0-5">
                         {% if img.file %}
                             <a href="{{ img.file.url }}" target="_blank" rel="noopener noreferrer" class="button button--secondary button--sm">
                                 <i class="fi fi-rr-expand" aria-hidden="true"></i> View
@@ -164,20 +164,20 @@
             <h2>Links &amp; URLs ({{ links|length }})</h2>
         </div>
     </div>
-    <div class="resources-list" style="display: flex; flex-direction: column; gap: 0.75rem;">
+    <div class="u-stack u-gap-0-75 resources-list">
         {% for link in links %}
-            <div class="card" style="display: flex; align-items: center; justify-content: space-between; padding: 1rem 1.25rem; border: 1px solid var(--line); border-radius: 8px; background: var(--surface);">
-                <div style="display: flex; align-items: center; gap: 1rem;">
-                    <div style="width: 42px; height: 42px; border-radius: 8px; background: var(--green-soft, #dcefd2); color: var(--green-dark, #1f5c14); display: flex; align-items: center; justify-content: center; font-size: 1.25rem;">
+            <div class="u-row-between u-p-1-1-25 u-panel card">
+                <div class="u-row-center u-gap-1">
+                    <div class="u-row-center u-width-42px u-height-42px u-border-radius-8px u-bg-green-soft u-color-green-dark u-justify-center u-text-1-25">
                         <i class="fi fi-rr-link-alt" aria-hidden="true"></i>
                     </div>
                     <div>
-                        <strong style="display: block; font-size: 0.95rem;">
-                            <a href="{{ link.url }}" target="_blank" rel="noopener noreferrer" style="color: var(--blue, #1a67b8); text-decoration: none;">
-                                {{ link.title }} <i class="fi fi-rr-arrow-up-right-from-square" style="font-size: 0.75rem;" aria-hidden="true"></i>
+                        <strong class="u-block u-text-0-95">
+                            <a href="{{ link.url }}" target="_blank" rel="noopener noreferrer" class="u-color-blue u-text-decoration-none">
+                                {{ link.title }} <i class="u-text-0-75 fi fi-rr-arrow-up-right-from-square" aria-hidden="true"></i>
                             </a>
                         </strong>
-                        <small class="cell-note" style="word-break: break-all;">
+                        <small class="u-word-break-break-all cell-note">
                             {{ link.url }}
                             {% if link.description %} · {{ link.description }}{% endif %}
                         </small>
@@ -198,14 +198,14 @@
 {% endif %}
 
 {% if not resources %}
-<div class="form-card" style="margin-top: 1.5rem;">
+<div class="u-mt-1-5 form-card">
     <p class="muted">No resources attached to this term yet. Use the <strong>Add resource to term</strong> form above to upload documents, images, or provide external URLs.</p>
 </div>
 {% endif %}
 
 {# Section: Tasks & Assignments #}
 <section class="section-block">
-    <div class="section-heading" style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem;">
+    <div class="u-row-between u-wrap u-gap-1 section-heading">
         <div>
             <p class="eyebrow">Assignments &amp; Deliverables</p>
             <h2>Tasks in {{ term.name }} ({{ tasks|length }})</h2>
@@ -220,17 +220,17 @@
     </div>
 
     {% if tasks %}
-        <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+        <div class="u-stack u-gap-0-75">
             {% for task in tasks %}
-                <div class="card" style="padding: 1rem 1.25rem; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem;">
+                <div class="u-row-between u-p-1-1-25 u-panel u-wrap u-gap-0-75 card">
                     <div>
-                        <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem; flex-wrap: wrap;">
+                        <div class="u-row-center u-gap-0-5 u-mb-0-25 u-wrap">
                             <span class="role-chip">{{ task.get_target_audience_display }}</span>
-                            <span class="role-chip" style="background: var(--blue-soft, #e2edf9); color: var(--blue, #1a67b8);">
+                            <span class="u-bg-blue-soft u-color-blue role-chip">
                                 Points: {{ task.points }}
                             </span>
                             <strong>
-                                <a href="{% url 'cohort_term_task_detail' cohort.pk term.pk task.pk %}" style="color: var(--ink); text-decoration: none;">
+                                <a href="{% url 'cohort_term_task_detail' cohort.pk term.pk task.pk %}" class="u-color-ink u-text-decoration-none">
                                     {{ task.title }}
                                 </a>
                             </strong>
@@ -241,7 +241,7 @@
                             · {{ task.submissions.count }} submission{{ task.submissions.count|pluralize }}
                         </small>
                     </div>
-                    <div style="display: flex; align-items: center; gap: 0.5rem;">
+                    <div class="u-row-center u-gap-0-5">
                         <a href="{% url 'cohort_term_task_detail' cohort.pk term.pk task.pk %}" class="button button--secondary button--sm">
                             <i class="fi fi-rr-eye" aria-hidden="true"></i> View &amp; Submissions
                         </a>
@@ -263,7 +263,7 @@
 
 {# Section: Questions & Reflections #}
 <section class="section-block">
-    <div class="section-heading" style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem;">
+    <div class="u-row-between u-wrap u-gap-1 section-heading">
         <div>
             <p class="eyebrow">Inquiries &amp; Assessments</p>
             <h2>Questions in {{ term.name }} ({{ questions|length }})</h2>
@@ -278,22 +278,22 @@
     </div>
 
     {% if questions %}
-        <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+        <div class="u-stack u-gap-0-75">
             {% for q in questions %}
-                <div class="card" style="padding: 1rem 1.25rem; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem;">
+                <div class="u-row-between u-p-1-1-25 u-panel u-wrap u-gap-0-75 card">
                     <div>
-                        <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem; flex-wrap: wrap;">
+                        <div class="u-row-center u-gap-0-5 u-mb-0-25 u-wrap">
                             <span class="role-chip">{{ q.get_target_audience_display }}</span>
                             {% if q.is_required %}
-                                <span class="role-chip" style="background: var(--red-soft, #fbeae8); color: var(--danger, #c0392b);">Required</span>
+                                <span class="u-bg-danger-soft u-color-danger role-chip">Required</span>
                             {% endif %}
                             <strong>
-                                <a href="{% url 'cohort_term_question_detail' cohort.pk term.pk q.pk %}" style="color: var(--ink); text-decoration: none;">
+                                <a href="{% url 'cohort_term_question_detail' cohort.pk term.pk q.pk %}" class="u-color-ink u-text-decoration-none">
                                     {{ q.title }}
                                 </a>
                             </strong>
                         </div>
-                        <p style="margin: 0 0 0.25rem 0; font-size: 0.9rem; color: var(--muted); line-height: 1.4;">
+                        <p class="u-m-0-0-25-0 u-text-0-9 u-color-muted u-line-height-1-4">
                             {{ q.prompt|truncatewords:20 }}
                         </p>
                         <small class="cell-note">
@@ -302,7 +302,7 @@
                             · {{ q.responses.count }} answer{{ q.responses.count|pluralize }}
                         </small>
                     </div>
-                    <div style="display: flex; align-items: center; gap: 0.5rem;">
+                    <div class="u-row-center u-gap-0-5">
                         <a href="{% url 'cohort_term_question_detail' cohort.pk term.pk q.pk %}" class="button button--secondary button--sm">
                             <i class="fi fi-rr-eye" aria-hidden="true"></i> View &amp; Answers
                         </a>
@@ -324,7 +324,7 @@
 
 {# Section: Planned Activities for this Term #}
 <section class="section-block">
-    <div class="section-heading" style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem;">
+    <div class="u-row-between u-wrap u-gap-1 section-heading">
         <div>
             <p class="eyebrow">Timeline Planning</p>
             <h2>Activities in {{ term.name }} ({{ activities|length }})</h2>
@@ -341,13 +341,13 @@
         </div>
     </div>
     {% if activities %}
-        <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+        <div class="u-stack u-gap-0-75">
             {% for act in activities %}
-                <div class="card" style="padding: 1rem 1.25rem; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem;">
+                <div class="u-row-between u-p-1-1-25 u-panel u-wrap u-gap-0-75 card">
                     <div>
-                        <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem;">
+                        <div class="u-row-center u-gap-0-5 u-mb-0-25">
                             <span class="{{ act.status_badge_class }}">{{ act.get_status_display }}</span>
-                            <span class="role-chip" style="font-size: 0.8rem;">{{ act.get_target_audience_display }}</span>
+                            <span class="u-text-0-8 role-chip">{{ act.get_target_audience_display }}</span>
                             <strong>{{ act.title }}</strong>
                         </div>
                         {% if act.start_date or act.end_date %}
@@ -357,7 +357,7 @@
                             </small>
                         {% endif %}
                     </div>
-                    <div style="display: flex; align-items: center; gap: 0.5rem;">
+                    <div class="u-row-center u-gap-0-5">
                         <a href="{% url 'cohort_activity_edit' cohort.pk act.pk %}" class="button button--secondary button--sm">
                             <i class="fi fi-rr-pencil" aria-hidden="true"></i> Edit
                         </a>
@@ -377,6 +377,7 @@
 </section>
 
 {# Section: Audit Trail for this Term #}
+{% if history != None %}
 <section class="section-block">
     <div class="section-heading">
         <div>
@@ -385,17 +386,17 @@
         </div>
     </div>
     {% if history %}
-        <div style="display: flex; flex-direction: column; gap: 0.6rem;">
+        <div class="u-stack u-gap-0-6">
             {% for item in history %}
-                <div class="card" style="padding: 0.8rem 1.1rem; border: 1px solid var(--line); border-radius: 6px; background: var(--surface);">
-                    <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem;">
-                        <div style="display: flex; align-items: center; gap: 0.5rem;">
+                <div class="u-p-0-8-1-1 u-border-1px-solid-line u-border-radius-6px u-bg-surface card">
+                    <div class="u-row-between u-wrap u-gap-0-5">
+                        <div class="u-row-center u-gap-0-5">
                             <span class="{{ item.action_badge_class }}">{{ item.get_action_display }}</span>
                             <strong>{{ item.entity_type }}: {{ item.entity_name }}</strong>
                         </div>
                         <small class="cell-note">{{ item.created_at|date:"d M Y, H:i" }}</small>
                     </div>
-                    <p style="margin: 0.2rem 0; font-size: 0.85rem; color: var(--ink);">{{ item.description }}</p>
+                    <p class="u-m-0-2-0 u-text-0-85 u-color-ink">{{ item.description }}</p>
                     <small class="cell-note">By: {{ item.actor_name }}</small>
                 </div>
             {% endfor %}
@@ -406,5 +407,6 @@
         </div>
     {% endif %}
 </section>
+{% endif %}
 
 {% endblock %}

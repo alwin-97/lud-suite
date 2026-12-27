@@ -522,6 +522,7 @@ class ChangeHistory(models.Model):
     class Action(models.TextChoices):
         CREATE = "create", "Created"
         UPDATE = "update", "Updated"
+        REVIEW = "review", "Reviewed"
         DELETE = "delete", "Deleted"
         ALLOCATE = "allocate", "Allocated"
         REALLOCATE = "reallocate", "Reallocated"

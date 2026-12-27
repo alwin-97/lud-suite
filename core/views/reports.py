@@ -1,4 +1,5 @@
 from decimal import Decimal
+
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.db.models import Q
@@ -9,14 +10,12 @@ from django.views.generic import CreateView, DeleteView, DetailView, UpdateView
 from core.forms import UserActivityReportForm, UserActivityReportReviewForm
 from core.models import (
     ChangeHistory,
-    Cohort,
     CohortActivity,
-    CohortMembership,
     CustomUser,
     UserActivityReport,
     log_change,
 )
-from core.permissions import can_manage_user_activity_report, has_role_permission
+from core.permissions import audience_filter, can_manage_user_activity_report, report_cohort_ids
 
 
 class UserActivityReportDetailView(DetailView):
@@ -29,7 +28,8 @@ class UserActivityReportDetailView(DetailView):
 
     def dispatch(self, request, *args, **kwargs):
         self.target_user = get_object_or_404(CustomUser, pk=kwargs["user_id"])
-        if not can_manage_user_activity_report(request.user, self.target_user, action="read"):
+        self.allowed_ids = report_cohort_ids(request.user, self.target_user)
+        if not self.allowed_ids and not getattr(request.user, "is_platform_admin", False):
             raise PermissionDenied("You do not have permission to view activity reports for this user.")
         return super().dispatch(request, *args, **kwargs)
 
@@ -42,14 +42,14 @@ class UserActivityReportDetailView(DetailView):
 
         # Memberships
         memberships = list(
-            user.cohort_memberships.filter(is_active=True).select_related(
+            user.cohort_memberships.filter(is_active=True, cohort_id__in=self.allowed_ids).select_related(
                 "cohort",
                 "cohort__chapter",
                 "cohort__chapter__location",
                 "cohort__chapter__location__program",
             )
         )
-        cohorts = [m.cohort for m in memberships]
+        cohorts = list({m.cohort_id: m.cohort for m in memberships}.values())
         user_roles = {m.role for m in memberships}
 
         # Filtering parameters
@@ -58,17 +58,11 @@ class UserActivityReportDetailView(DetailView):
         selected_status = self.request.GET.get("status", "").strip()
 
         # Target cohort activities relevant to user's assigned cohorts & roles
-        activity_filter = Q(cohort__in=cohorts)
-        audience_q = Q(target_audience=CohortActivity.TargetAudience.ALL)
-        if CohortMembership.SENIOR_MEMBER in user_roles:
-            audience_q |= Q(target_audience=CohortActivity.TargetAudience.SENIOR_MEMBERS)
-        if CohortMembership.MENTOR in user_roles:
-            audience_q |= Q(target_audience=CohortActivity.TargetAudience.MENTORS)
-        if CohortMembership.MENTEE in user_roles:
-            audience_q |= Q(target_audience=CohortActivity.TargetAudience.MENTEES)
-        if CohortMembership.COMMUNITY_LEADER in user_roles:
-            audience_q |= Q(target_audience=CohortActivity.TargetAudience.COMMUNITY_LEADERS)
-        activity_filter &= audience_q
+        activity_filter = audience_filter(memberships)
+        if selected_cohort_id and selected_cohort_id not in {str(c.pk) for c in cohorts}:
+            raise PermissionDenied
+        if selected_term_id and not selected_term_id.isdecimal():
+            raise PermissionDenied
 
         if selected_cohort_id:
             activity_filter &= Q(cohort_id=selected_cohort_id)
@@ -83,6 +77,10 @@ class UserActivityReportDetailView(DetailView):
 
         # Submitted / Prepared user activity reports
         report_filter = Q(user=user)
+        history = ChangeHistory.objects.filter(actor=user)
+        if not self.request.user.is_platform_admin:
+            report_filter &= Q(cohort_id__in=self.allowed_ids)
+            history = history.filter(cohort_id__in=self.allowed_ids)
         if selected_cohort_id:
             report_filter &= Q(cohort_id=selected_cohort_id)
         if selected_term_id:
@@ -98,7 +96,7 @@ class UserActivityReportDetailView(DetailView):
 
         # Contribution audit trail
         audit_trail = list(
-            ChangeHistory.objects.filter(actor=user).select_related("cohort").order_by("-created_at")[:25]
+            history.select_related("cohort").order_by("-created_at")[:25]
         )
 
         # Statistics & KPI metrics
@@ -115,14 +113,14 @@ class UserActivityReportDetailView(DetailView):
 
         total_hours = sum(r.hours_spent for r in reports) if reports else Decimal("0.0")
 
-        can_create = can_manage_user_activity_report(self.request.user, user, action="create")
-        can_review = (
-            self.request.user.is_platform_admin
-            or any(
-                has_role_permission(self.request.user, "reports", "update", cohort=c)
-                for c in cohorts
-            )
-        ) and self.request.user.pk != user.pk
+        viewer = self.request.user
+        create_ids = report_cohort_ids(viewer, user, "create")
+        update_ids = report_cohort_ids(viewer, user, "update")
+        delete_ids = report_cohort_ids(viewer, user, "delete")
+        for report in reports:
+            report.can_edit = viewer.is_platform_admin or report.cohort_id in update_ids
+            report.can_review = report.can_edit and viewer != user
+            report.can_delete = viewer.is_platform_admin or report.cohort_id in delete_ids
 
         context.update(
             memberships=memberships,
@@ -145,8 +143,8 @@ class UserActivityReportDetailView(DetailView):
             selected_cohort=selected_cohort_id,
             selected_term=selected_term_id,
             selected_status=selected_status,
-            can_create=can_create,
-            can_review=can_review,
+            can_create=bool(create_ids),
+            create_ids=create_ids,
         )
         return context
 
@@ -160,7 +158,8 @@ class UserActivityReportCreateView(CreateView):
 
     def dispatch(self, request, *args, **kwargs):
         self.target_user = get_object_or_404(CustomUser, pk=kwargs["user_id"])
-        if not can_manage_user_activity_report(request.user, self.target_user, action="create"):
+        self.allowed_ids = report_cohort_ids(request.user, self.target_user, "create")
+        if not self.allowed_ids:
             raise PermissionDenied("You do not have permission to prepare an activity report for this user.")
         return super().dispatch(request, *args, **kwargs)
 
@@ -168,27 +167,20 @@ class UserActivityReportCreateView(CreateView):
         kwargs = super().get_form_kwargs()
         kwargs["target_user"] = self.target_user
         kwargs["is_reviewer"] = self.request.user.is_platform_admin or self.request.user.pk != self.target_user.pk
-        cohort_id = self.request.GET.get("cohort")
-        if cohort_id:
-            kwargs["fixed_cohort"] = Cohort.objects.filter(pk=cohort_id).first()
+        kwargs["allowed_ids"] = self.allowed_ids
         return kwargs
 
     def get_initial(self):
         initial = super().get_initial()
-        cohort_id = self.request.GET.get("cohort")
-        term_id = self.request.GET.get("term")
-        activity_id = self.request.GET.get("activity")
-        if cohort_id:
-            initial["cohort"] = cohort_id
-        if term_id:
-            initial["term"] = term_id
-        if activity_id:
-            initial["activity"] = activity_id
-            act = CohortActivity.objects.filter(pk=activity_id).first()
-            if act:
-                initial["title"] = f"Activity Report: {act.title}"
-                initial["term"] = act.term_id
-                initial["cohort"] = act.cohort_id
+        for field in ("cohort", "term"):
+            value = self.request.GET.get(field, "")
+            if value.isdecimal():
+                initial[field] = value
+        activity_id = self.request.GET.get("activity", "")
+        if activity_id.isdecimal():
+            act = get_object_or_404(CohortActivity, pk=activity_id, cohort_id__in=self.allowed_ids)
+            initial.update(activity=act.pk, title=f"Activity Report: {act.title}",
+                           term=act.term_id, cohort=act.cohort_id)
         return initial
 
     def form_valid(self, form):
@@ -214,14 +206,14 @@ class UserActivityReportCreateView(CreateView):
 
     def get_success_url(self):
         if self.request.user.pk == self.target_user.pk and not self.request.user.is_platform_admin:
-            return reverse("workspace_reports")
+            return reverse("workspace_home")
         return reverse("user_activity_report", args=[self.target_user.pk])
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         cancel_url = reverse("user_activity_report", args=[self.target_user.pk])
         if self.request.user.pk == self.target_user.pk and not self.request.user.is_platform_admin:
-            cancel_url = reverse("workspace_reports")
+            cancel_url = reverse("workspace_home")
 
         context.update(
             title=f"Prepare Activity Report for {self.target_user}",
@@ -254,6 +246,7 @@ class UserActivityReportUpdateView(UpdateView):
 
     def get_form_kwargs(self):
         kwargs = super().get_form_kwargs()
+        kwargs["allowed_ids"] = {self.report.cohort_id}
         kwargs["target_user"] = self.target_user
         kwargs["is_reviewer"] = self.request.user.is_platform_admin or self.request.user.pk != self.target_user.pk
         return kwargs
@@ -274,14 +267,14 @@ class UserActivityReportUpdateView(UpdateView):
 
     def get_success_url(self):
         if self.request.user.pk == self.target_user.pk and not self.request.user.is_platform_admin:
-            return reverse("workspace_reports")
+            return reverse("workspace_home")
         return reverse("user_activity_report", args=[self.target_user.pk])
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         cancel_url = reverse("user_activity_report", args=[self.target_user.pk])
         if self.request.user.pk == self.target_user.pk and not self.request.user.is_platform_admin:
-            cancel_url = reverse("workspace_reports")
+            cancel_url = reverse("workspace_home")
 
         context.update(
             title=f"Edit Activity Report: {self.object.title}",
@@ -325,7 +318,7 @@ class UserActivityReportDeleteView(DeleteView):
         )
         messages.success(self.request, f"Activity report '{title}' deleted.")
         if self.request.user.pk == self.target_user.pk and not self.request.user.is_platform_admin:
-            return redirect("workspace_reports")
+            return redirect("workspace_home")
         return redirect("user_activity_report", user_id=self.target_user.pk)
 
 

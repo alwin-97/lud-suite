@@ -25,28 +25,26 @@
 </section>
 
 {# Progress Bar #}
-<div class="card" style="margin-bottom: 2rem; padding: 1.25rem 1.5rem; background: var(--surface); border: 1px solid var(--line); border-radius: 8px;">
-    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.5rem;">
-        <span style="font-weight: 600; font-size: 0.95rem;">Overall Cohort Progress</span>
-        <strong style="color: var(--green); font-size: 1.1rem;">{{ progress_percent }}%</strong>
+<div class="u-panel u-mb-2 u-p-1-25-1-5 card">
+    <div class="u-row-between u-mb-0-5">
+        <span class="u-weight-600 u-text-0-95">Overall Cohort Progress</span>
+        <strong class="u-color-green u-text-1-1">{{ progress_percent }}%</strong>
     </div>
-    <div style="width: 100%; height: 10px; background: var(--neutral-soft, #eceff2); border-radius: 999px; overflow: hidden;">
-        <div style="width: {{ progress_percent }}%; height: 100%; background: var(--green); border-radius: 999px; transition: width 0.3s ease;"></div>
-    </div>
+    <progress class="timeline-progress" aria-label="Overall cohort progress" max="100" value="{{ progress_percent }}">{{ progress_percent }}%</progress>
 </div>
 {% endwith %}
 
 {# Timeline by Term #}
 <div class="timeline-container">
     {% for term in terms %}
-        <section class="section-block timeline-term-block" style="margin-bottom: 2.5rem;">
-            <div class="section-heading" style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; padding-bottom: 0.75rem; border-bottom: 2px solid var(--line);">
+        <section class="u-mb-2-5 section-block timeline-term-block">
+            <div class="u-row-between u-wrap u-gap-1 u-pb-0-75 u-border-bottom-2px-solid-line section-heading">
                 <div>
-                    <span class="role-chip" style="font-weight: 600;">Sequence {{ term.sequence }}</span>
-                    <h2 style="display: inline-block; margin: 0 0.5rem 0 0.75rem; vertical-align: middle;">{{ term.name }}</h2>
+                    <span class="u-weight-600 role-chip">Sequence {{ term.sequence }}</span>
+                    <h2 class="u-inline-block u-m-0-5-0-75 u-vertical-align-middle">{{ term.name }}</h2>
                     {% status_badge term.is_active %}
                     {% if term.start_date or term.end_date %}
-                        <small class="cell-note" style="margin-left: 0.5rem;">
+                        <small class="u-ml-0-5 cell-note">
                             <i class="fi fi-rr-calendar" aria-hidden="true"></i>
                             {{ term.start_date|date:"d M Y"|default:"TBD" }} – {{ term.end_date|date:"d M Y"|default:"TBD" }}
                         </small>
@@ -65,16 +63,16 @@
             </div>
 
             {% if term.activities.all %}
-                <div class="timeline-activities-list" style="display: flex; flex-direction: column; gap: 0.9rem; margin-top: 1rem;">
+                <div class="u-stack u-gap-0-9 u-mt-1 timeline-activities-list">
                     {% for activity in term.activities.all %}
-                        <div class="card" style="padding: 1.1rem 1.4rem; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; border-left: 4px solid {% if activity.status == 'completed' %}var(--green){% elif activity.status == 'in_progress' %}var(--blue){% elif activity.status == 'delayed' %}var(--danger){% else %}var(--line-strong){% endif %};">
-                            <div style="display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 0.4rem;">
+                        <div class="status-edge status-edge--{{ activity.status }} u-panel u-p-1-1-1-4 u-border-left-4px-solid-status-edge card">
+                            <div class="u-flex u-items-flex-start u-justify-space-between u-wrap u-gap-0-75 u-mb-0-4">
                                 <div>
                                     <span class="{{ activity.status_badge_class }}">{{ activity.get_status_display }}</span>
-                                    <span class="role-chip" style="margin-left: 0.4rem;"><i class="fi fi-rr-users" aria-hidden="true"></i> {{ activity.get_target_audience_display }}</span>
-                                    <h3 style="margin: 0.4rem 0 0; font-size: 1.05rem; font-weight: 600;">{{ activity.title }}</h3>
+                                    <span class="u-ml-0-4 role-chip"><i class="fi fi-rr-users" aria-hidden="true"></i> {{ activity.get_target_audience_display }}</span>
+                                    <h3 class="u-m-0-4-0-0 u-text-1-05 u-weight-600">{{ activity.title }}</h3>
                                 </div>
-                                <div style="display: flex; align-items: center; gap: 0.5rem;">
+                                <div class="u-row-center u-gap-0-5">
                                     {% if can_update_activity %}
                                         <a href="{% url 'cohort_activity_edit' cohort.pk activity.pk %}" class="button button--secondary button--sm">
                                             <i class="fi fi-rr-pencil" aria-hidden="true"></i> Edit
@@ -89,18 +87,18 @@
                                 </div>
                             </div>
                             {% if activity.start_date or activity.end_date %}
-                                <p style="margin: 0 0 0.4rem 0; font-size: 0.85rem; color: var(--muted);">
+                                <p class="u-m-0-0-4-0 u-text-0-85 u-color-muted">
                                     <i class="fi fi-rr-clock" aria-hidden="true"></i> Scheduled: <strong>{{ activity.start_date|date:"d M Y"|default:"TBD" }}</strong> to <strong>{{ activity.end_date|date:"d M Y"|default:"TBD" }}</strong>
                                 </p>
                             {% endif %}
                             {% if activity.description %}
-                                <p style="margin: 0; font-size: 0.9rem; color: var(--ink); line-height: 1.45;">{{ activity.description }}</p>
+                                <p class="u-m-0 u-text-0-9 u-color-ink u-line-height-1-45">{{ activity.description }}</p>
                             {% endif %}
                         </div>
                     {% endfor %}
                 </div>
             {% else %}
-                <div class="form-card" style="margin-top: 1rem;">
+                <div class="u-mt-1 form-card">
                     <p class="muted">No activities planned for {{ term.name }} yet. Click <strong>Add activity</strong> to schedule milestones.</p>
                 </div>
             {% endif %}

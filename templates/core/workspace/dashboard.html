@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="{% static 'css/components.css' %}">
     <link rel="stylesheet" href="{% static 'css/pages/workspace.css' %}">
     <link rel="stylesheet" href="{% static 'css/footer.css' %}">
+    <link rel="stylesheet" href="{% static 'css/utilities.css' %}">
 {% endblock %}
 
 {% block body %}
@@ -89,20 +90,20 @@
                                                     {% endfor %}
                                                 </ul>
                                             {% else %}
-                                                <p class="muted" style="font-size: 0.85rem; margin: 0.5rem 0 0;">No materials attached to this term yet.</p>
+                                                <p class="u-text-0-85 u-m-0-5-0-0 muted">No materials attached to this term yet.</p>
                                             {% endif %}
 
                                             {% if term.tasks.all %}
-                                                <div style="margin-top: 1rem; border-top: 1px solid var(--line); padding-top: 0.75rem;">
-                                                    <strong style="font-size: 0.85rem; color: var(--muted); display: block; margin-bottom: 0.5rem;">
+                                                <div class="u-mt-1 u-border-top-1px-solid-line u-pt-0-75">
+                                                    <strong class="u-text-0-85 u-color-muted u-block u-mb-0-5">
                                                         <i class="fi fi-rr-check-circle" aria-hidden="true"></i> Tasks &amp; Deliverables
                                                     </strong>
-                                                    <div style="display: flex; flex-direction: column; gap: 0.5rem;">
+                                                    <div class="u-stack u-gap-0-5">
                                                         {% for task in term.tasks.all %}
-                                                            <div style="display: flex; align-items: center; justify-content: space-between; font-size: 0.85rem; padding: 0.5rem 0.75rem; background: var(--surface, #ffffff); border: 1px solid var(--line); border-radius: 6px;">
+                                                            <div class="u-row-between u-text-0-85 u-p-0-5-0-75 u-bg-surface u-border-1px-solid-line u-border-radius-6px">
                                                                 <div>
                                                                     <strong>{{ task.title }}</strong>
-                                                                    <div class="muted" style="font-size: 0.75rem;">
+                                                                    <div class="u-text-0-75 muted">
                                                                         Accepts: {{ task.allowed_types_display }}
                                                                         {% if task.due_date %} · Due: {{ task.due_date|date:"d M Y" }}{% endif %}
                                                                         · {{ task.points }} pts
@@ -118,16 +119,16 @@
                                             {% endif %}
 
                                             {% if term.questions.all %}
-                                                <div style="margin-top: 1rem; border-top: 1px solid var(--line); padding-top: 0.75rem;">
-                                                    <strong style="font-size: 0.85rem; color: var(--muted); display: block; margin-bottom: 0.5rem;">
+                                                <div class="u-mt-1 u-border-top-1px-solid-line u-pt-0-75">
+                                                    <strong class="u-text-0-85 u-color-muted u-block u-mb-0-5">
                                                         <i class="fi fi-rr-interrogation" aria-hidden="true"></i> Questions &amp; Inquiries
                                                     </strong>
-                                                    <div style="display: flex; flex-direction: column; gap: 0.5rem;">
+                                                    <div class="u-stack u-gap-0-5">
                                                         {% for q in term.questions.all %}
-                                                            <div style="display: flex; align-items: center; justify-content: space-between; font-size: 0.85rem; padding: 0.5rem 0.75rem; background: var(--surface, #ffffff); border: 1px solid var(--line); border-radius: 6px;">
+                                                            <div class="u-row-between u-text-0-85 u-p-0-5-0-75 u-bg-surface u-border-1px-solid-line u-border-radius-6px">
                                                                 <div>
                                                                     <strong>{{ q.title }}</strong>
-                                                                    <div class="muted" style="font-size: 0.75rem;">
+                                                                    <div class="u-text-0-75 muted">
                                                                         Accepts: {{ q.allowed_types_display }}
                                                                         {% if q.is_required %} · Required{% endif %}
                                                                         {% if q.due_date %} · Due: {{ q.due_date|date:"d M Y" }}{% endif %}
@@ -143,16 +144,16 @@
                                             {% endif %}
 
                                             {% if term.activities.all %}
-                                                <div style="margin-top: 1rem; border-top: 1px solid var(--line); padding-top: 0.75rem;">
-                                                    <strong style="font-size: 0.85rem; color: var(--muted); display: block; margin-bottom: 0.5rem;">
+                                                <div class="u-mt-1 u-border-top-1px-solid-line u-pt-0-75">
+                                                    <strong class="u-text-0-85 u-color-muted u-block u-mb-0-5">
                                                         <i class="fi fi-rr-time-forward" aria-hidden="true"></i> Planned Activities &amp; Milestones
                                                     </strong>
-                                                    <div style="display: flex; flex-direction: column; gap: 0.5rem;">
+                                                    <div class="u-stack u-gap-0-5">
                                                         {% for act in term.activities.all %}
-                                                            <div style="display: flex; align-items: center; justify-content: space-between; font-size: 0.85rem; padding: 0.4rem 0.6rem; background: var(--neutral-soft, #f7f9fa); border-radius: 6px;">
+                                                            <div class="u-row-between u-text-0-85 u-p-0-4-0-6 u-bg-neutral-soft u-border-radius-6px">
                                                                 <div>
-                                                                    <span class="{{ act.status_badge_class }}" style="font-size: 0.75rem;">{{ act.get_status_display }}</span>
-                                                                    <strong style="margin-left: 0.4rem;">{{ act.title }}</strong>
+                                                                    <span class="u-text-0-75 {{ act.status_badge_class }}">{{ act.get_status_display }}</span>
+                                                                    <strong class="u-ml-0-4">{{ act.title }}</strong>
                                                                 </div>
                                                                 {% if act.start_date or act.end_date %}
                                                                     <small class="muted">{{ act.start_date|date:"d M"|default:"TBD" }} – {{ act.end_date|date:"d M Y"|default:"TBD" }}</small>
@@ -176,10 +177,10 @@
 
         {# Mentor: My Mentees Section #}
         {% if is_mentor %}
-            <div class="workspace-mentees" style="margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--line); margin-bottom: 2rem;">
-                <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; margin-bottom: 1rem;">
+            <div class="u-mt-2 u-pt-1-5 u-border-top-1px-solid-line u-mb-2 workspace-mentees">
+                <div class="u-row-between u-wrap u-gap-1 u-mb-1">
                     <div>
-                        <h2 style="font-size: 1.15rem; font-weight: 600; margin: 0; color: var(--ink);">
+                        <h2 class="u-text-1-15 u-weight-600 u-m-0 u-color-ink">
                             <i class="fi fi-rr-users-alt" aria-hidden="true"></i> My Mentees ({{ mentor_mentees|length }})
                         </h2>
                         <small class="muted">Access your assigned mentees' progress, submissions, and activity reports.</small>
@@ -187,30 +188,30 @@
                 </div>
 
                 {% if mentor_mentees %}
-                    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1rem;">
+                    <div class="u-grid u-grid-template-columns-fill-300 u-gap-1">
                         {% for mem in mentor_mentees %}
-                            <div class="card" style="padding: 1.25rem; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); display: flex; flex-direction: column; justify-content: space-between;">
+                            <div class="u-stack u-p-1-25 u-panel u-justify-space-between card">
                                 <div>
-                                    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.5rem;">
-                                        <strong style="font-size: 1rem; color: var(--ink);">{{ mem.user.get_full_name|default:mem.user.username }}</strong>
-                                        <span class="role-chip" style="font-size: 0.75rem;">{{ mem.cohort.name }}</span>
+                                    <div class="u-row-between u-mb-0-5">
+                                        <strong class="u-text-1 u-color-ink">{{ mem.user.get_full_name|default:mem.user.username }}</strong>
+                                        <span class="u-text-0-75 role-chip">{{ mem.cohort.name }}</span>
                                     </div>
-                                    <small class="muted" style="display: block; margin-bottom: 0.75rem;">{{ mem.user.email }}</small>
+                                    <small class="u-block u-mb-0-75 muted">{{ mem.user.email }}</small>
                                     
-                                    <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; font-size: 0.8rem; margin-bottom: 1rem;">
-                                        <span class="role-chip" style="background: var(--blue-soft, #e2edf9); color: var(--blue, #1a67b8);">
-                                            {{ mem.user.activity_reports.count }} Report{{ mem.user.activity_reports.count|pluralize }}
+                                    <div class="u-flex u-gap-0-5 u-wrap u-text-0-8 u-mb-1">
+                                        <span class="u-bg-blue-soft u-color-blue role-chip">
+                                            {{ mem.report_count }} Report{{ mem.report_count|pluralize }}
                                         </span>
-                                        <span class="role-chip" style="background: var(--green-soft, #dcefd2); color: var(--green-dark, #1f5c14);">
-                                            {{ mem.user.task_submissions.count }} Task{{ mem.user.task_submissions.count|pluralize }}
+                                        <span class="u-bg-green-soft u-color-green-dark role-chip">
+                                            {{ mem.task_count }} Task{{ mem.task_count|pluralize }}
                                         </span>
                                         <span class="role-chip">
-                                            {{ mem.user.question_responses.count }} Answer{{ mem.user.question_responses.count|pluralize }}
+                                            {{ mem.answer_count }} Answer{{ mem.answer_count|pluralize }}
                                         </span>
                                     </div>
                                 </div>
-                                <div style="display: flex; gap: 0.5rem; border-top: 1px solid var(--line); padding-top: 0.75rem;">
-                                    <a href="{% url 'user_activity_report' mem.user.pk %}" class="button button--secondary button--sm" style="flex: 1; text-align: center;">
+                                <div class="u-flex u-gap-0-5 u-border-top-1px-solid-line u-pt-0-75">
+                                    <a href="{% url 'user_activity_report' mem.user.pk %}" class="u-flex-1 u-text-align-center button button--secondary button--sm">
                                         <i class="fi fi-rr-eye" aria-hidden="true"></i> View Activity Report
                                     </a>
                                 </div>
@@ -218,7 +219,7 @@
                         {% endfor %}
                     </div>
                 {% else %}
-                    <p class="muted" style="font-size: 0.9rem;">
+                    <p class="u-text-0-9 muted">
                         No mentees have been assigned to you yet in your active cohorts.
                     </p>
                 {% endif %}
@@ -227,10 +228,10 @@
 
         {# Senior Mentor: Mentors & Mentees in Scope #}
         {% if is_senior_mentor and senior_mentorship %}
-            <div class="workspace-senior-scope" style="margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--line); margin-bottom: 2rem;">
-                <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.25rem;">
+            <div class="u-mt-2 u-pt-1-5 u-border-top-1px-solid-line u-mb-2 workspace-senior-scope">
+                <div class="u-row-between u-wrap u-gap-1 u-mb-1-25">
                     <div>
-                        <h2 style="font-size: 1.15rem; font-weight: 600; margin: 0; color: var(--ink);">
+                        <h2 class="u-text-1-15 u-weight-600 u-m-0 u-color-ink">
                             <i class="fi fi-rr-network" aria-hidden="true"></i> Senior Mentorship Scope (Mentors &amp; Mentees)
                         </h2>
                         <small class="muted">Oversight of all mentors, mentees, and mentorship pairings across your cohorts.</small>
@@ -238,22 +239,22 @@
                 </div>
 
                 {# Sub-section: Mentors in Scope #}
-                <div style="margin-bottom: 1.5rem;">
-                    <h3 style="font-size: 1rem; font-weight: 600; margin-bottom: 0.75rem; color: var(--ink);">
+                <div class="u-mb-1-5">
+                    <h3 class="u-text-1 u-weight-600 u-mb-0-75 u-color-ink">
                         <i class="fi fi-rr-user-tie" aria-hidden="true"></i> Mentors in Scope ({{ senior_mentorship.mentors|length }})
                     </h3>
                     {% if senior_mentorship.mentors %}
-                        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 0.75rem;">
+                        <div class="u-grid u-grid-template-columns-fill-280 u-gap-0-75">
                             {% for m in senior_mentorship.mentors %}
-                                <div class="card" style="padding: 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--surface);">
-                                    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.25rem;">
-                                        <strong style="font-size: 0.95rem;">{{ m.user.get_full_name|default:m.user.username }}</strong>
-                                        <span class="role-chip" style="font-size: 0.7rem;">{{ m.cohort.name }}</span>
+                                <div class="u-p-1 u-panel card">
+                                    <div class="u-flex u-justify-space-between u-items-flex-start u-mb-0-25">
+                                        <strong class="u-text-0-95">{{ m.user.get_full_name|default:m.user.username }}</strong>
+                                        <span class="u-text-0-7 role-chip">{{ m.cohort.name }}</span>
                                     </div>
-                                    <small class="muted" style="display: block; margin-bottom: 0.75rem;">{{ m.user.email }}</small>
-                                    <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--line); padding-top: 0.5rem;">
-                                        <span style="font-size: 0.8rem; color: var(--muted);">
-                                            {{ m.user.activity_reports.count }} report{{ m.user.activity_reports.count|pluralize }}
+                                    <small class="u-block u-mb-0-75 muted">{{ m.user.email }}</small>
+                                    <div class="u-flex u-justify-space-between u-items-center u-border-top-1px-solid-line u-pt-0-5">
+                                        <span class="u-text-0-8 u-color-muted">
+                                            {{ m.report_count }} report{{ m.report_count|pluralize }}
                                         </span>
                                         <a href="{% url 'user_activity_report' m.user.pk %}" class="button button--secondary button--sm">
                                             Activity Report
@@ -263,30 +264,30 @@
                             {% endfor %}
                         </div>
                     {% else %}
-                        <p class="muted" style="font-size: 0.85rem;">No mentors enrolled in this scope.</p>
+                        <p class="u-text-0-85 muted">No mentors enrolled in this scope.</p>
                     {% endif %}
                 </div>
 
                 {# Sub-section: Mentees in Scope #}
                 <div>
-                    <h3 style="font-size: 1rem; font-weight: 600; margin-bottom: 0.75rem; color: var(--ink);">
+                    <h3 class="u-text-1 u-weight-600 u-mb-0-75 u-color-ink">
                         <i class="fi fi-rr-graduation-cap" aria-hidden="true"></i> Mentees in Scope ({{ senior_mentorship.mentees|length }})
                     </h3>
                     {% if senior_mentorship.mentees %}
-                        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 0.75rem;">
+                        <div class="u-grid u-grid-template-columns-fill-280 u-gap-0-75">
                             {% for m in senior_mentorship.mentees %}
-                                <div class="card" style="padding: 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--surface);">
-                                    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.25rem;">
-                                        <strong style="font-size: 0.95rem;">{{ m.user.get_full_name|default:m.user.username }}</strong>
-                                        <span class="role-chip" style="font-size: 0.7rem;">{{ m.cohort.name }}</span>
+                                <div class="u-p-1 u-panel card">
+                                    <div class="u-flex u-justify-space-between u-items-flex-start u-mb-0-25">
+                                        <strong class="u-text-0-95">{{ m.user.get_full_name|default:m.user.username }}</strong>
+                                        <span class="u-text-0-7 role-chip">{{ m.cohort.name }}</span>
                                     </div>
-                                    <small class="muted" style="display: block; margin-bottom: 0.5rem;">{{ m.user.email }}</small>
-                                    <div style="display: flex; gap: 0.5rem; font-size: 0.75rem; margin-bottom: 0.75rem;">
-                                        <span class="role-chip">{{ m.user.task_submissions.count }} tasks</span>
-                                        <span class="role-chip">{{ m.user.activity_reports.count }} reports</span>
+                                    <small class="u-block u-mb-0-5 muted">{{ m.user.email }}</small>
+                                    <div class="u-flex u-gap-0-5 u-text-0-75 u-mb-0-75">
+                                        <span class="role-chip">{{ m.task_count }} tasks</span>
+                                        <span class="role-chip">{{ m.report_count }} reports</span>
                                     </div>
-                                    <div style="border-top: 1px solid var(--line); padding-top: 0.5rem;">
-                                        <a href="{% url 'user_activity_report' m.user.pk %}" class="button button--secondary button--sm" style="width: 100%; text-align: center;">
+                                    <div class="u-border-top-1px-solid-line u-pt-0-5">
+                                        <a href="{% url 'user_activity_report' m.user.pk %}" class="u-width-100 u-text-align-center button button--secondary button--sm">
                                             View Mentee Dossier
                                         </a>
                                     </div>
@@ -294,22 +295,22 @@
                             {% endfor %}
                         </div>
                     {% else %}
-                        <p class="muted" style="font-size: 0.85rem;">No mentees enrolled in this scope.</p>
+                        <p class="u-text-0-85 muted">No mentees enrolled in this scope.</p>
                     {% endif %}
                 </div>
             </div>
         {% endif %}
 
         {# Activity Reports Section #}
-        <div class="workspace-reports" style="margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--line); margin-bottom: 2rem;">
-            <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; margin-bottom: 1rem;">
+        <div class="u-mt-2 u-pt-1-5 u-border-top-1px-solid-line u-mb-2 workspace-reports">
+            <div class="u-row-between u-wrap u-gap-1 u-mb-1">
                 <div>
-                    <h2 style="font-size: 1.15rem; font-weight: 600; margin: 0; color: var(--ink);">
+                    <h2 class="u-text-1-15 u-weight-600 u-m-0 u-color-ink">
                         <i class="fi fi-rr-document-signed" aria-hidden="true"></i> My Activity Reports
                     </h2>
                     <small class="muted">Track deliverables, log hours, and record milestone progress across terms.</small>
                 </div>
-                <div style="display: flex; gap: 0.5rem;">
+                <div class="u-flex u-gap-0-5">
                     <a href="{% url 'user_activity_report' user.pk %}" class="button button--secondary button--sm">
                         <i class="fi fi-rr-eye" aria-hidden="true"></i> Full Activity Dossier
                     </a>
@@ -320,19 +321,19 @@
             </div>
 
             {% if reports %}
-                <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+                <div class="u-stack u-gap-0-75">
                     {% for rep in reports %}
-                        <div style="padding: 1rem 1.25rem; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; border-left: 3px solid {% if rep.status == 'approved' %}var(--green, #00875a){% elif rep.status == 'reviewed' %}var(--blue, #1a67b8){% else %}var(--amber, #f59f00){% endif %}; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem;">
+                        <div class="status-edge status-edge--{{ rep.status }} u-panel u-row-between u-p-1-1-25 u-border-left-3px-solid-status-edge u-wrap u-gap-0-75">
                             <div>
-                                <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem;">
-                                    <span class="{{ rep.status_badge_class }}" style="font-size: 0.75rem;">{{ rep.get_status_display }}</span>
-                                    <span class="role-chip" style="font-size: 0.75rem;">{{ rep.hours_spent }} hrs</span>
+                                <div class="u-row-center u-gap-0-5 u-mb-0-25">
+                                    <span class="u-text-0-75 {{ rep.status_badge_class }}">{{ rep.get_status_display }}</span>
+                                    <span class="u-text-0-75 role-chip">{{ rep.hours_spent }} hrs</span>
                                     <small class="muted">{{ rep.report_date|date:"d M Y" }}</small>
                                 </div>
-                                <strong style="font-size: 0.95rem; display: block;">{{ rep.title }}</strong>
+                                <strong class="u-text-0-95 u-block">{{ rep.title }}</strong>
                                 <small class="muted">{{ rep.cohort.name }}{% if rep.term %} · {{ rep.term.name }}{% endif %}</small>
                             </div>
-                            <div style="display: flex; align-items: center; gap: 0.5rem;">
+                            <div class="u-row-center u-gap-0-5">
                                 <a href="{% url 'user_activity_report' user.pk %}" class="button button--secondary button--sm">
                                     View
                                 </a>
@@ -346,7 +347,7 @@
                     {% endfor %}
                 </div>
             {% else %}
-                <p class="muted" style="font-size: 0.9rem; margin-top: 0.5rem;">
+                <p class="u-text-0-9 u-mt-0-5 muted">
                     You have not submitted any activity reports yet. Click <strong>Prepare Activity Report</strong> above to record your accomplishments, milestones, and reflections.
                 </p>
             {% endif %}

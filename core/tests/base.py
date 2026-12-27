@@ -30,10 +30,10 @@ class PlatformTestCase(TestCase):
         )[0]
 
     def create_cohort(self, *, start_date=date(2026, 6, 1), name="Cohort 2026", program=None):
-        location = Location.objects.create(
+        location, _ = Location.objects.get_or_create(
             name="Kochi", program=program or self.create_program()
         )
-        chapter = Chapter.objects.create(name="Central Chapter", location=location)
+        chapter, _ = Chapter.objects.get_or_create(name="Central Chapter", location=location)
         cohort = Cohort.objects.create(
             name=name,
             chapter=chapter,

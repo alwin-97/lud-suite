@@ -37,7 +37,6 @@ class NavItem:
 
 
 ADMIN_NAV = (
-    NavItem("Resources", "resource_library", icon="folder", match_prefix="scope_resources"),
     NavItem("Dashboard", "admin_dashboard", icon="apps"),
     NavItem(
         "Configuration",
@@ -52,5 +51,6 @@ ADMIN_NAV = (
         ),
     ),
     NavItem("Users", "platform_user_list", icon="users", match_prefix="platform_user_"),
+    NavItem("Resources", "resource_library", icon="folder", match_prefix="scope_resources"),
     NavItem("Audit Trail", "audit_log", icon="time-past"),
 )

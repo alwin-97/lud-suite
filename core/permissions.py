@@ -2,7 +2,12 @@
 class-based views use AdminRequiredMixin / RoleRequiredMixin / RoleAccessRequiredMixin."""
 from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import PermissionDenied
+from django.db.models import Q
 
+from core.models import (
+    ACTIVE_MEMBERSHIP_FILTER, CohortActivity, CohortMembership, MentorAssignment,
+    RolePermission, TermQuestion, TermTask,
+)
 
 DEFAULT_ROLE_PERMISSIONS = {
     "community_leader": {
@@ -55,22 +60,20 @@ DEFAULT_ROLE_PERMISSIONS = {
 def has_role_permission(user, resource, action, cohort=None):
     """Check if the user has permission to perform `action` ('create', 'read', 'update', 'delete')
     on `resource` ('terms', 'resources', 'activities', 'members', 'cohorts', 'audit_log')."""
-    if not user or not getattr(user, "is_authenticated", False):
+    if not user or not user.is_authenticated or not user.is_active:
         return False
     if getattr(user, "is_platform_admin", False):
         return True
 
-    if cohort:
+    if cohort is not None:
         roles = list(
-            user.cohort_memberships.filter(cohort=cohort, is_active=True).values_list("role", flat=True)
+            user.cohort_memberships.filter(cohort=cohort, **ACTIVE_MEMBERSHIP_FILTER).values_list("role", flat=True)
         )
     else:
         roles = user.active_role_codes if not callable(user.active_role_codes) else user.active_role_codes()
 
     if not roles:
         return False
-
-    from core.models import RolePermission
 
     pure_action = action.replace("can_", "")
     field_name = f"can_{pure_action}"
@@ -92,72 +95,65 @@ def has_role_permission(user, resource, action, cohort=None):
     return False
 
 
-def get_mentor_assigned_mentee_ids(mentor_user, cohort=None):
-    """Return set of mentee user IDs assigned to `mentor_user` (in `cohort` if specified)."""
-    if not mentor_user or not getattr(mentor_user, "is_authenticated", False):
+ROLE_AUDIENCES = {
+    CohortMembership.MENTEE: CohortActivity.TargetAudience.MENTEES,
+    CohortMembership.MENTOR: CohortActivity.TargetAudience.MENTORS,
+    CohortMembership.SENIOR_MEMBER: CohortActivity.TargetAudience.SENIOR_MEMBERS,
+    CohortMembership.COMMUNITY_LEADER: CohortActivity.TargetAudience.COMMUNITY_LEADERS,
+}
+
+
+def audience_filter(memberships):
+    """Match each audience only in the cohort where the role is held."""
+    result = Q(pk__in=[])
+    for membership in memberships:
+        result |= Q(cohort_id=membership.cohort_id, target_audience__in=[
+            CohortActivity.TargetAudience.ALL, ROLE_AUDIENCES[membership.role],
+        ])
+    return result
+
+
+def visible_work(user, cohort, queryset, *, submitting=False):
+    """Managers may inspect all work. Submissions require an active audience role."""
+    resource = {TermTask: RolePermission.Resource.TASKS, TermQuestion: RolePermission.Resource.QUESTIONS}[queryset.model]
+    queryset = queryset.filter(term__cohort=cohort)
+    if not has_role_permission(user, resource, "read", cohort):
+        return queryset.none()
+    if not submitting and has_role_permission(user, resource, "update", cohort):
+        return queryset
+    roles = user.cohort_memberships.filter(
+        cohort=cohort, **ACTIVE_MEMBERSHIP_FILTER
+    ).values_list("role", flat=True)
+    audiences = {ROLE_AUDIENCES[role] for role in roles}
+    if audiences:
+        audiences.add(CohortActivity.TargetAudience.ALL)
+    return queryset.filter(is_active=True, term__is_active=True, target_audience__in=audiences)
+
+
+def get_mentor_assigned_mentee_ids(mentor_user, cohort):
+    """Use the cohort-wide fallback only until that cohort has assignments."""
+    if not mentor_user.cohort_memberships.filter(
+        cohort=cohort, role=CohortMembership.MENTOR, **ACTIVE_MEMBERSHIP_FILTER
+    ).exists():
         return set()
-    from core.models import CohortMembership, MentorAssignment
-
-    q = {"mentor": mentor_user, "is_active": True}
-    if cohort:
-        target_cohort_id = cohort.pk if hasattr(cohort, "pk") else cohort
-        q["cohort_id"] = target_cohort_id
-
-    assigned_ids = set(
-        MentorAssignment.objects.filter(**q).values_list("mentee_id", flat=True)
+    assignments = MentorAssignment.objects.filter(cohort=cohort, is_active=True)
+    mentees = CohortMembership.objects.filter(
+        cohort=cohort, role=CohortMembership.MENTEE, is_active=True, user__is_active=True
     )
-    if assigned_ids:
-        return assigned_ids
+    if assignments.exists():
+        mentees = mentees.filter(user_id__in=assignments.filter(mentor=mentor_user).values("mentee_id"))
+    return set(mentees.values_list("user_id", flat=True))
 
-    # Fallback: if in this cohort no MentorAssignment has been configured yet,
-    # return active mentees in the cohort(s) where mentor_user is a mentor.
-    cohort_q = {"role": CohortMembership.MENTOR, "is_active": True, "user": mentor_user}
-    if cohort:
-        cohort_q["cohort_id"] = target_cohort_id
-    mentor_cohort_ids = list(
-        CohortMembership.objects.filter(**cohort_q).values_list("cohort_id", flat=True)
-    )
-    if not mentor_cohort_ids:
+
+def get_senior_mentor_scoped_user_ids(senior_user, cohort):
+    if not senior_user.cohort_memberships.filter(
+        cohort=cohort, role=CohortMembership.SENIOR_MEMBER, **ACTIVE_MEMBERSHIP_FILTER
+    ).exists():
         return set()
-
-    # If any MentorAssignment exists in these cohorts for any mentor, then this mentor simply has 0 assigned mentees
-    if MentorAssignment.objects.filter(cohort_id__in=mentor_cohort_ids, is_active=True).exists():
-        return set()
-
-    # Otherwise fallback to cohort mentees
-    return set(
-        CohortMembership.objects.filter(
-            cohort_id__in=mentor_cohort_ids,
-            role=CohortMembership.MENTEE,
-            is_active=True,
-        ).values_list("user_id", flat=True)
-    )
-
-
-def get_senior_mentor_scoped_user_ids(senior_user, cohort=None):
-    """Return set of all mentee and mentor user IDs in the scope of `senior_user`."""
-    if not senior_user or not getattr(senior_user, "is_authenticated", False):
-        return set()
-    from core.models import CohortMembership
-
-    q = {"user": senior_user, "is_active": True, "role": CohortMembership.SENIOR_MEMBER}
-    if cohort:
-        target_cohort_id = cohort.pk if hasattr(cohort, "pk") else cohort
-        q["cohort_id"] = target_cohort_id
-
-    senior_cohort_ids = list(
-        CohortMembership.objects.filter(**q).values_list("cohort_id", flat=True)
-    )
-    if not senior_cohort_ids:
-        return set()
-
-    return set(
-        CohortMembership.objects.filter(
-            cohort_id__in=senior_cohort_ids,
-            role__in=[CohortMembership.MENTEE, CohortMembership.MENTOR],
-            is_active=True,
-        ).values_list("user_id", flat=True)
-    )
+    return set(CohortMembership.objects.filter(
+        cohort=cohort, is_active=True, user__is_active=True,
+        role__in=[CohortMembership.MENTEE, CohortMembership.MENTOR],
+    ).values_list("user_id", flat=True))
 
 
 def can_user_view_member_data(viewer_user, target_user, cohort=None):
@@ -175,10 +171,8 @@ def can_user_view_member_data(viewer_user, target_user, cohort=None):
     if viewer_user.pk == target_user.pk:
         return True
 
-    from core.models import CohortMembership
-
     shared_memberships = viewer_user.cohort_memberships.filter(
-        is_active=True,
+        **ACTIVE_MEMBERSHIP_FILTER,
         cohort__memberships__user=target_user,
         cohort__memberships__is_active=True,
     )
@@ -215,43 +209,27 @@ def can_user_view_member_data(viewer_user, target_user, cohort=None):
     return False
 
 
+def report_cohort_ids(user, target_user, action="read"):
+    """Require both the relationship and the action permission in the same cohort."""
+    if not user.is_authenticated or not user.is_active:
+        return set()
+    memberships = target_user.cohort_memberships.filter(**ACTIVE_MEMBERSHIP_FILTER)
+    if user.is_platform_admin:
+        return set(target_user.cohort_memberships.filter(is_active=True).values_list("cohort_id", flat=True))
+    if user == target_user and action == "delete":
+        return set()
+    return {
+        cid for cid in memberships.order_by().values_list("cohort_id", flat=True).distinct()
+        if can_user_view_member_data(user, target_user, cohort=cid)
+        and has_role_permission(user, "reports", action, cohort=cid)
+    }
+
+
 def can_manage_user_activity_report(user, target_user, action="read", cohort=None):
-    """Check if `user` can perform `action` on activity reports for `target_user`."""
-    if not user or not getattr(user, "is_authenticated", False):
-        return False
     if getattr(user, "is_platform_admin", False):
         return True
-    if user.pk == target_user.pk:
-        # Users can view and prepare/edit their own reports
-        if action in ("read", "create", "update"):
-            return True
-        return False
-
-    # Check scoped access
-    if not can_user_view_member_data(user, target_user, cohort=cohort):
-        return False
-
-    # Check shared active cohorts for action permissions
-    shared_cohorts = list(
-        user.cohort_memberships.filter(
-            is_active=True,
-            cohort__memberships__user=target_user,
-            cohort__memberships__is_active=True,
-        ).values_list("cohort_id", flat=True)
-    )
-
-    if cohort:
-        target_cohort_id = cohort.pk if hasattr(cohort, "pk") else cohort
-        shared_cohorts = [cid for cid in shared_cohorts if cid == target_cohort_id]
-
-    if not shared_cohorts:
-        return False
-
-    for cid in shared_cohorts:
-        if has_role_permission(user, "reports", action, cohort=cid):
-            return True
-    return False
-
+    allowed = report_cohort_ids(user, target_user, action)
+    return bool(allowed) if cohort is None else getattr(cohort, "pk", cohort) in allowed
 
 
 def check_access(request, *, admin_only=False, required_roles=()):
@@ -300,21 +278,7 @@ class RoleAccessRequiredMixin:
         if not request.user.is_authenticated:
             return redirect_to_login(request.get_full_path())
 
-        cohort = getattr(self, "cohort", None)
-        if not cohort and "cohort_id" in kwargs:
-            try:
-                from core.models import Cohort
-                cohort = Cohort.objects.filter(pk=kwargs["cohort_id"]).first()
-            except Exception:
-                pass
-        if not cohort and hasattr(self, "get_object"):
-            try:
-                from core.models import Cohort
-                obj = self.get_object()
-                cohort = obj if isinstance(obj, Cohort) else getattr(obj, "cohort", None)
-            except Exception:
-                pass
-
+        cohort = getattr(self, "cohort", None) or kwargs.get("cohort_id")
         if not has_role_permission(
             request.user,
             self.permission_resource,

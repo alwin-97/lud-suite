@@ -1,5 +1,6 @@
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
+from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -31,6 +32,7 @@ from core.permissions import (
     get_mentor_assigned_mentee_ids,
     get_senior_mentor_scoped_user_ids,
     has_role_permission,
+    visible_work,
 )
 
 
@@ -96,7 +98,9 @@ class CohortTermTaskCreateView(RoleAccessRequiredMixin, CreateView):
         return context
 
 
-class CohortTermTaskDetailView(DetailView):
+class CohortTermTaskDetailView(RoleAccessRequiredMixin, DetailView):
+    context_object_name = "task"
+    permission_resource = "tasks"
     model = TermTask
     pk_url_kwarg = "task_id"
     template_name = "core/admin/configuration/task_detail.html"
@@ -110,7 +114,10 @@ class CohortTermTaskDetailView(DetailView):
         return super().dispatch(request, *args, **kwargs)
 
     def get_queryset(self):
-        return TermTask.objects.filter(term=self.term)
+        return visible_work(
+            self.request.user, self.cohort, TermTask.objects.filter(term=self.term),
+            submitting=self.request.method == "POST",
+        )
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -126,6 +133,9 @@ class CohortTermTaskDetailView(DetailView):
 
         context["cohort"] = self.cohort
         context["term"] = self.term
+        context["can_submit"] = visible_work(
+            user, self.cohort, self.model.objects.filter(pk=self.object.pk), submitting=True
+        ).exists()
         context["can_manage"] = can_manage
         context["can_delete"] = can_delete
         context["my_submission"] = my_submission
@@ -154,6 +164,7 @@ class CohortTermTaskDetailView(DetailView):
 
         return context
 
+    @transaction.atomic
     def post(self, request, *args, **kwargs):
         self.object = self.get_object()
         user = request.user
@@ -300,6 +311,7 @@ class TaskSubmissionReviewView(RoleAccessRequiredMixin, View):
         self.submission = get_object_or_404(TaskSubmission, pk=kwargs["submission_id"], task=self.task)
         return super().dispatch(request, *args, **kwargs)
 
+    @transaction.atomic
     def post(self, request, *args, **kwargs):
         if not can_user_view_member_data(request.user, self.submission.user, cohort=self.cohort):
             raise PermissionDenied("You do not have permission to review this participant's submission.")
@@ -318,7 +330,7 @@ class TaskSubmissionReviewView(RoleAccessRequiredMixin, View):
                 entity_name=f"{self.task.title} submission by {sub.user}",
                 entity_id=sub.pk,
                 cohort=self.cohort,
-                description=f"Reviewed {sub.user.get_full_name() or sub.user.username}'s submission for '{self.task.title}' (Status: {sub.get_status_display()}, Score: {sub.score or 'N/A'}).",
+                description=f"Reviewed {sub.user.get_full_name() or sub.user.username}'s submission for '{self.task.title}' (Status: {sub.get_status_display()}, Score: {sub.score if sub.score is not None else 'N/A'}).",
                 details={
                     "status": sub.status,
                     "score": str(sub.score) if sub.score is not None else None,
@@ -405,7 +417,9 @@ class CohortTermQuestionCreateView(RoleAccessRequiredMixin, CreateView):
         return context
 
 
-class CohortTermQuestionDetailView(DetailView):
+class CohortTermQuestionDetailView(RoleAccessRequiredMixin, DetailView):
+    context_object_name = "question"
+    permission_resource = "questions"
     model = TermQuestion
     pk_url_kwarg = "question_id"
     template_name = "core/admin/configuration/question_detail.html"
@@ -419,7 +433,10 @@ class CohortTermQuestionDetailView(DetailView):
         return super().dispatch(request, *args, **kwargs)
 
     def get_queryset(self):
-        return TermQuestion.objects.filter(term=self.term)
+        return visible_work(
+            self.request.user, self.cohort, TermQuestion.objects.filter(term=self.term),
+            submitting=self.request.method == "POST",
+        )
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -435,6 +452,9 @@ class CohortTermQuestionDetailView(DetailView):
 
         context["cohort"] = self.cohort
         context["term"] = self.term
+        context["can_submit"] = visible_work(
+            user, self.cohort, self.model.objects.filter(pk=self.object.pk), submitting=True
+        ).exists()
         context["can_manage"] = can_manage
         context["can_delete"] = can_delete
         context["my_response"] = my_response
@@ -463,6 +483,7 @@ class CohortTermQuestionDetailView(DetailView):
 
         return context
 
+    @transaction.atomic
     def post(self, request, *args, **kwargs):
         self.object = self.get_object()
         user = request.user
@@ -614,6 +635,7 @@ class QuestionResponseReviewView(RoleAccessRequiredMixin, View):
         self.response_obj = get_object_or_404(QuestionResponse, pk=kwargs["response_id"], question=self.question)
         return super().dispatch(request, *args, **kwargs)
 
+    @transaction.atomic
     def post(self, request, *args, **kwargs):
         if not can_user_view_member_data(request.user, self.response_obj.user, cohort=self.cohort):
             raise PermissionDenied("You do not have permission to review this participant's answer.")

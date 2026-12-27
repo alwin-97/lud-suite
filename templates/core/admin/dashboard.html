@@ -30,7 +30,7 @@
 
 {% if recent_history %}
 <section class="section-block">
-    <div class="section-heading" style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem;">
+    <div class="u-row-between u-wrap u-gap-1 section-heading">
         <div>
             <p class="eyebrow">Audit &amp; Review</p>
             <h2>Recent Activity Logs</h2>
@@ -41,18 +41,18 @@
             </a>
         </div>
     </div>
-    <div style="display: flex; flex-direction: column; gap: 0.65rem;">
+    <div class="u-stack u-gap-0-65">
         {% for item in recent_history %}
-            <div class="card" style="padding: 0.85rem 1.25rem; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem;">
-                <div style="display: flex; align-items: center; gap: 0.75rem;">
+            <div class="u-row-between u-p-0-85-1-25 u-panel u-wrap u-gap-0-5 card">
+                <div class="u-row-center u-gap-0-75">
                     <span class="{{ item.action_badge_class }}">{{ item.get_action_display }}</span>
                     <div>
-                        <strong style="font-size: 0.92rem; color: var(--ink);">{{ item.entity_type }}: {{ item.entity_name }}</strong>
-                        <p style="margin: 0.15rem 0 0 0; font-size: 0.84rem; color: var(--muted);">{{ item.description }}</p>
+                        <strong class="u-text-0-92 u-color-ink">{{ item.entity_type }}: {{ item.entity_name }}</strong>
+                        <p class="u-m-0-15-0-0-0 u-text-0-84 u-color-muted">{{ item.description }}</p>
                     </div>
                 </div>
-                <div style="text-align: right;">
-                    <small class="cell-note" style="display: block;">{{ item.created_at|date:"d M Y, H:i" }}</small>
+                <div class="u-text-align-right">
+                    <small class="u-block cell-note">{{ item.created_at|date:"d M Y, H:i" }}</small>
                     <small class="cell-note">By: <strong>{{ item.actor_name }}</strong></small>
                 </div>
             </div>

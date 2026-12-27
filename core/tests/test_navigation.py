@@ -43,10 +43,16 @@ class SidebarRenderTests(PlatformTestCase):
         self.assertIn('class="sidebar-group open"', html)
         self.assertEqual([label.strip() for label in labels], ["Configuration", "Locations"])
 
+    def test_resources_immediately_precedes_audit_trail(self):
+        html = self.client.get(reverse("admin_dashboard")).content.decode()
+        labels = re.findall(r'<span class="sidebar-label">([^<]+)</span>', html)
+        self.assertEqual(labels.index("Resources") + 1, labels.index("Audit Trail"))
+
     def test_dashboard_marks_only_dashboard(self):
         labels, html = self.active_labels(reverse("admin_dashboard"))
         self.assertEqual([label.strip() for label in labels], ["Dashboard"])
-        self.assertNotIn('class="sidebar-group open"', html)
+        self.assertIn('class="sidebar-group open"', html)
+        self.assertIn('aria-label="Toggle configuration options" aria-expanded="true"', html)
 
     def test_users_pages_mark_users(self):
         labels, _ = self.active_labels(reverse("platform_user_create"))

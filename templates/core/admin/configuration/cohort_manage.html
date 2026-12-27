@@ -82,7 +82,7 @@
                             <a href="{% url 'cohort_term_edit' cohort.pk term.pk %}" class="button button--secondary button--sm"><i class="fi fi-rr-pencil" aria-hidden="true"></i> Edit</a>
                         {% endif %}
                         {% if can_delete_term %}
-                            <form method="post" action="{% url 'cohort_term_delete' cohort.pk term.pk %}" data-confirm="Delete this term and all attached resources?" style="display:inline;">
+                            <form method="post" action="{% url 'cohort_term_delete' cohort.pk term.pk %}" data-confirm="Delete this term and all attached resources?" class="u-inline">
                                 {% csrf_token %}
                                 <button type="submit" class="text-button text-button--danger" title="Delete term"><i class="fi fi-rr-trash" aria-hidden="true"></i></button>
                             </form>
@@ -169,7 +169,7 @@
     </div>
 
     {% if can_update_member or can_create_member %}
-        <div class="form-card form-card--wide" style="margin-bottom: 1.5rem;">
+        <div class="u-mb-1-5 form-card form-card--wide">
             <form method="post" action="{% url 'cohort_mentor_allocate' cohort.pk %}" class="admin-form">
                 {% csrf_token %}
                 <div class="form-grid">
@@ -185,30 +185,30 @@
     {% endif %}
 
     {% if mentor_assignments %}
-        <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+        <div class="u-stack u-gap-0-75">
             {% for assignment in mentor_assignments %}
-                <div class="card" style="padding: 1rem 1.25rem; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem;">
-                    <div style="display: flex; align-items: center; gap: 1.5rem; flex-wrap: wrap;">
+                <div class="u-row-between u-p-1-1-25 u-panel u-wrap u-gap-0-75 card">
+                    <div class="u-row-center u-gap-1-5 u-wrap">
                         <div>
-                            <small class="muted" style="text-transform: uppercase; font-size: 0.7rem; display: block; font-weight: 600;">Mentor</small>
+                            <small class="u-text-transform-uppercase u-text-0-7 u-block u-weight-600 muted">Mentor</small>
                             <strong>{{ assignment.mentor.get_full_name|default:assignment.mentor.email }}</strong>
-                            <small class="cell-note" style="display: block;">{{ assignment.mentor.email }}</small>
+                            <small class="u-block cell-note">{{ assignment.mentor.email }}</small>
                         </div>
-                        <div style="color: var(--blue, #1a67b8); font-size: 1.2rem;">
+                        <div class="u-color-blue u-text-1-2">
                             <i class="fi fi-rr-arrow-right" aria-hidden="true"></i>
                         </div>
                         <div>
-                            <small class="muted" style="text-transform: uppercase; font-size: 0.7rem; display: block; font-weight: 600;">Mentee</small>
+                            <small class="u-text-transform-uppercase u-text-0-7 u-block u-weight-600 muted">Mentee</small>
                             <strong>{{ assignment.mentee.get_full_name|default:assignment.mentee.email }}</strong>
-                            <small class="cell-note" style="display: block;">{{ assignment.mentee.email }}</small>
+                            <small class="u-block cell-note">{{ assignment.mentee.email }}</small>
                         </div>
                         {% if assignment.notes %}
-                            <div style="max-width: 280px;">
-                                <small class="muted" style="display: block; font-size: 0.75rem;">Notes: {{ assignment.notes }}</small>
+                            <div class="u-max-width-280px">
+                                <small class="u-block u-text-0-75 muted">Notes: {{ assignment.notes }}</small>
                             </div>
                         {% endif %}
                     </div>
-                    <div style="display: flex; align-items: center; gap: 0.75rem;">
+                    <div class="u-row-center u-gap-0-75">
                         <a href="{% url 'user_activity_report' assignment.mentee.pk %}?cohort={{ cohort.pk }}" class="button button--secondary button--sm">
                             <i class="fi fi-rr-document-signed" aria-hidden="true"></i> Mentee Report
                         </a>
@@ -229,6 +229,7 @@
     {% endif %}
 </section>
 
+{% if history != None %}
 <section class="section-block">
     <div class="section-heading">
         <div>
@@ -244,15 +245,15 @@
     {% if history %}
         <div class="audit-timeline">
             {% for item in history %}
-                <div class="card audit-card" style="margin-bottom: 0.75rem; padding: 0.9rem 1.25rem; border: 1px solid var(--line); border-radius: 8px; background: var(--surface);">
-                    <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.35rem;">
-                        <div style="display: flex; align-items: center; gap: 0.6rem;">
+                <div class="u-mb-0-75 u-p-0-9-1-25 u-panel card audit-card">
+                    <div class="u-row-between u-wrap u-gap-0-5 u-mb-0-35">
+                        <div class="u-row-center u-gap-0-6">
                             <span class="{{ item.action_badge_class }}">{{ item.get_action_display }}</span>
                             <strong>{{ item.entity_type }}: {{ item.entity_name }}</strong>
                         </div>
                         <small class="cell-note">{{ item.created_at|date:"d M Y, H:i" }}</small>
                     </div>
-                    <p style="margin: 0.25rem 0 0.35rem 0; font-size: 0.88rem; color: var(--ink);">{{ item.description }}</p>
+                    <p class="u-m-0-25-0-0-35-0 u-text-0-88 u-color-ink">{{ item.description }}</p>
                     <small class="cell-note">Performed by: <strong>{{ item.actor_name }}</strong></small>
                 </div>
             {% endfor %}
@@ -263,4 +264,5 @@
         </div>
     {% endif %}
 </section>
+{% endif %}
 {% endblock %}

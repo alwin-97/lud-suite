@@ -17,7 +17,7 @@
     {% if can_delete %}
         <form method="post" action="{% url 'cohort_term_question_delete' cohort.pk term.pk question.pk %}" data-confirm="Are you sure you want to delete this question and all participant answers?">
             {% csrf_token %}
-            <button type="submit" class="button button--secondary" style="color: var(--danger, #c0392b);">
+            <button type="submit" class="u-color-danger button button--secondary">
                 <i class="fi fi-rr-trash" aria-hidden="true"></i> Delete question
             </button>
         </form>
@@ -26,38 +26,39 @@
 {% endwith %}
 
 {# Question Prompt Card #}
-<div class="card" style="margin-bottom: var(--space-6, 1.5rem); padding: 1.5rem; background: var(--surface); border: 1px solid var(--line); border-radius: 8px;">
-    <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1rem;">
-        <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+<div class="u-panel u-mb-space u-p-1-5 card">
+    <div class="u-row-between u-wrap u-gap-0-75 u-mb-1">
+        <div class="u-row-center u-gap-0-5 u-wrap">
             <span class="role-chip">{{ question.get_target_audience_display }}</span>
             {% if question.is_required %}
-                <span class="role-chip" style="background: var(--red-soft, #fbeae8); color: var(--danger, #c0392b);">Required</span>
+                <span class="u-bg-danger-soft u-color-danger role-chip">Required</span>
             {% else %}
                 <span class="role-chip">Optional</span>
             {% endif %}
             {% if question.due_date %}
-                <span class="role-chip" style="background: var(--blue-soft, #e2edf9); color: var(--blue, #1a67b8);">
+                <span class="u-bg-blue-soft u-color-blue role-chip">
                     <i class="fi fi-rr-calendar" aria-hidden="true"></i> Due: {{ question.due_date|date:"d M Y" }}
                 </span>
             {% endif %}
             {% status_badge question.is_active %}
         </div>
-        <div style="font-size: 0.85rem; color: var(--muted);">
+        <div class="u-text-0-85 u-color-muted">
             Accepts: <strong>{{ question.allowed_types_display }}</strong>
         </div>
     </div>
     
-    <div style="font-size: 1.05rem; font-weight: 500; line-height: 1.6; color: var(--ink); white-space: pre-line; margin-bottom: 0.5rem;">
+    <div class="u-text-1-05 u-weight-500 u-line-height-1-6 u-color-ink u-white-space-pre-line u-mb-0-5">
         {{ question.prompt }}
     </div>
 
     {% if question.help_text %}
-        <div style="margin-top: 0.75rem; padding: 0.75rem 1rem; background: var(--bg, #f8fafc); border-radius: 6px; font-size: 0.9rem; color: var(--muted);">
+        <div class="u-mt-0-75 u-p-0-75-1 u-bg-background u-border-radius-6px u-text-0-9 u-color-muted">
             <i class="fi fi-rr-info" aria-hidden="true"></i> {{ question.help_text }}
         </div>
     {% endif %}
 </div>
 
+{% if can_submit %}
 {# Participant Answer Section #}
 <section class="section-block">
     <div class="section-heading">
@@ -68,27 +69,27 @@
     </div>
 
     {% if my_response %}
-        <div class="card" style="margin-bottom: 1.5rem; padding: 1.5rem; border: 1px solid var(--line); border-radius: 8px; background: var(--surface);">
-            <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1.25rem;">
+        <div class="u-mb-1-5 u-p-1-5 u-panel card">
+            <div class="u-row-between u-wrap u-gap-0-75 u-mb-1-25">
                 <span class="status-badge status-badge--active">{{ my_response.get_status_display }}</span>
                 <small class="cell-note">Submitted on {{ my_response.submitted_at|date:"d M Y, H:i" }}</small>
             </div>
 
             {% if my_response.feedback %}
-                <div style="margin-bottom: 1.25rem; padding: 1rem 1.25rem; border-left: 4px solid var(--blue, #1a67b8); background: var(--blue-soft, #e2edf9); border-radius: 4px;">
-                    <strong style="display: block; font-size: 0.9rem; color: var(--blue, #1a67b8); margin-bottom: 0.25rem;">
+                <div class="u-mb-1-25 u-p-1-1-25 u-border-left-4px-solid-blue u-bg-blue-soft u-border-radius-4px">
+                    <strong class="u-block u-text-0-9 u-color-blue u-mb-0-25">
                         <i class="fi fi-rr-comment" aria-hidden="true"></i> Reviewer Feedback
                         {% if my_response.reviewed_by %}by {{ my_response.reviewed_by.get_full_name|default:my_response.reviewed_by.username }}{% endif %}:
                     </strong>
-                    <p style="margin: 0; font-size: 0.95rem; color: var(--ink);">{{ my_response.feedback }}</p>
+                    <p class="u-m-0 u-text-0-95 u-color-ink">{{ my_response.feedback }}</p>
                 </div>
             {% endif %}
 
-            <div style="display: flex; flex-direction: column; gap: 1rem;">
+            <div class="u-stack u-gap-1">
                 {% if my_response.text_response %}
                     <div>
-                        <strong style="display: block; font-size: 0.85rem; color: var(--muted); text-transform: uppercase; margin-bottom: 0.25rem;">Written Answer</strong>
-                        <div style="padding: 1rem; background: var(--bg, #f8fafc); border-radius: 6px; white-space: pre-line; font-size: 0.95rem;">
+                        <strong class="u-block u-text-0-85 u-color-muted u-text-transform-uppercase u-mb-0-25">Written Answer</strong>
+                        <div class="u-p-1 u-bg-background u-border-radius-6px u-white-space-pre-line u-text-0-95">
                             {{ my_response.text_response }}
                         </div>
                     </div>
@@ -96,7 +97,7 @@
 
                 {% if my_response.file_submission %}
                     <div>
-                        <strong style="display: block; font-size: 0.85rem; color: var(--muted); text-transform: uppercase; margin-bottom: 0.25rem;">File Attachment</strong>
+                        <strong class="u-block u-text-0-85 u-color-muted u-text-transform-uppercase u-mb-0-25">File Attachment</strong>
                         <a href="{{ my_response.file_submission.url }}" target="_blank" rel="noopener noreferrer" class="button button--secondary button--sm">
                             <i class="fi fi-rr-download" aria-hidden="true"></i> Download File
                         </a>
@@ -105,27 +106,27 @@
 
                 {% if my_response.image_submission %}
                     <div>
-                        <strong style="display: block; font-size: 0.85rem; color: var(--muted); text-transform: uppercase; margin-bottom: 0.25rem;">Image</strong>
-                        <div style="max-width: 400px; border-radius: 6px; overflow: hidden; border: 1px solid var(--line);">
-                            <img src="{{ my_response.image_submission.url }}" alt="Answer image" style="width: 100%; height: auto; display: block;">
+                        <strong class="u-block u-text-0-85 u-color-muted u-text-transform-uppercase u-mb-0-25">Image</strong>
+                        <div class="u-max-width-400px u-border-radius-6px u-overflow-hidden u-border-1px-solid-line">
+                            <img src="{{ my_response.image_submission.url }}" alt="Answer image" class="u-width-100 u-height-auto u-block">
                         </div>
                     </div>
                 {% endif %}
 
                 {% if my_response.url_submission %}
                     <div>
-                        <strong style="display: block; font-size: 0.85rem; color: var(--muted); text-transform: uppercase; margin-bottom: 0.25rem;">Link / URL</strong>
-                        <a href="{{ my_response.url_submission }}" target="_blank" rel="noopener noreferrer" style="color: var(--blue, #1a67b8); text-decoration: underline; word-break: break-all;">
-                            {{ my_response.url_submission }} <i class="fi fi-rr-arrow-up-right-from-square" style="font-size: 0.8rem;" aria-hidden="true"></i>
+                        <strong class="u-block u-text-0-85 u-color-muted u-text-transform-uppercase u-mb-0-25">Link / URL</strong>
+                        <a href="{{ my_response.url_submission }}" target="_blank" rel="noopener noreferrer" class="u-color-blue u-text-decoration-underline u-word-break-break-all">
+                            {{ my_response.url_submission }} <i class="u-text-0-8 fi fi-rr-arrow-up-right-from-square" aria-hidden="true"></i>
                         </a>
                     </div>
                 {% endif %}
             </div>
         </div>
 
-        <details style="margin-top: 1rem;">
-            <summary style="cursor: pointer; font-weight: 600; color: var(--blue, #1a67b8);">Update or edit your answer</summary>
-            <div class="form-card form-card--wide" style="margin-top: 1rem;">
+        <details class="u-mt-1">
+            <summary class="u-cursor-pointer u-weight-600 u-color-blue">Update or edit your answer</summary>
+            <div class="u-mt-1 form-card form-card--wide">
                 <form method="post" enctype="multipart/form-data" class="admin-form">
                     {% csrf_token %}
                     {% if response_form.non_field_errors %}<div class="form-errors">{{ response_form.non_field_errors }}</div>{% endif %}
@@ -157,10 +158,11 @@
         </div>
     {% endif %}
 </section>
+{% endif %}
 
 {# Manager / Reviewer Responses Section #}
 {% if can_manage %}
-<section class="section-block" style="margin-top: 2.5rem;">
+<section class="u-mt-2-5 section-block">
     <div class="section-heading">
         <div>
             <p class="eyebrow">Review Answers</p>
@@ -169,27 +171,27 @@
     </div>
 
     {% if responses %}
-        <div style="display: flex; flex-direction: column; gap: 1.25rem;">
+        <div class="u-stack u-gap-1-25">
             {% for resp in responses %}
-                <div class="card" style="padding: 1.25rem 1.5rem; border: 1px solid var(--line); border-radius: 8px; background: var(--surface);">
-                    <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1rem;">
+                <div class="u-p-1-25-1-5 u-panel card">
+                    <div class="u-row-between u-wrap u-gap-0-75 u-mb-1">
                         <div>
-                            <strong style="font-size: 1.05rem;">{{ resp.user.get_full_name|default:resp.user.username }}</strong>
-                            <small class="cell-note" style="display: block;">{{ resp.user.email }} · Submitted: {{ resp.submitted_at|date:"d M Y, H:i" }}</small>
+                            <strong class="u-text-1-05">{{ resp.user.get_full_name|default:resp.user.username }}</strong>
+                            <small class="u-block cell-note">{{ resp.user.email }} · Submitted: {{ resp.submitted_at|date:"d M Y, H:i" }}</small>
                         </div>
                         <span class="status-badge status-badge--active">{{ resp.get_status_display }}</span>
                     </div>
 
                     {# Answer content items #}
-                    <div style="display: flex; flex-direction: column; gap: 0.75rem; margin-bottom: 1.25rem; padding: 1rem; background: var(--bg, #f8fafc); border-radius: 6px;">
+                    <div class="u-stack u-gap-0-75 u-mb-1-25 u-p-1 u-bg-background u-border-radius-6px">
                         {% if resp.text_response %}
                             <div>
-                                <small style="display: block; font-weight: 600; color: var(--muted); margin-bottom: 0.25rem;">Answer:</small>
-                                <p style="margin: 0; font-size: 0.95rem; line-height: 1.5; white-space: pre-line;">{{ resp.text_response }}</p>
+                                <small class="u-block u-weight-600 u-color-muted u-mb-0-25">Answer:</small>
+                                <p class="u-m-0 u-text-0-95 u-line-height-1-5 u-white-space-pre-line">{{ resp.text_response }}</p>
                             </div>
                         {% endif %}
 
-                        <div style="display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;">
+                        <div class="u-row-center u-gap-1 u-wrap">
                             {% if resp.file_submission %}
                                 <a href="{{ resp.file_submission.url }}" target="_blank" rel="noopener noreferrer" class="button button--secondary button--sm">
                                     <i class="fi fi-rr-download" aria-hidden="true"></i> Download Attached File
@@ -211,7 +213,7 @@
                     </div>
 
                     {% if resp.feedback %}
-                        <div style="margin-bottom: 1rem; font-size: 0.9rem; color: var(--muted);">
+                        <div class="u-mb-1 u-text-0-9 u-color-muted">
                             <strong>Feedback:</strong> {{ resp.feedback }}
                             {% if resp.reviewed_by %}<span class="cell-note">(by {{ resp.reviewed_by.get_full_name|default:resp.reviewed_by.username }})</span>{% endif %}
                         </div>
@@ -219,10 +221,10 @@
 
                     {# Review Form #}
                     <details>
-                        <summary style="cursor: pointer; font-size: 0.9rem; font-weight: 600; color: var(--blue, #1a67b8);">
+                        <summary class="u-cursor-pointer u-text-0-9 u-weight-600 u-color-blue">
                             <i class="fi fi-rr-edit" aria-hidden="true"></i> Provide feedback / review
                         </summary>
-                        <form method="post" action="{% url 'question_response_review' cohort.pk term.pk question.pk resp.pk %}" class="admin-form" style="margin-top: 1rem; padding: 1rem; border: 1px solid var(--line); border-radius: 6px; background: var(--surface);">
+                        <form method="post" action="{% url 'question_response_review' cohort.pk term.pk question.pk resp.pk %}" class="u-mt-1 u-p-1 u-border-1px-solid-line u-border-radius-6px u-bg-surface admin-form">
                             {% csrf_token %}
                             <div class="form-grid">
                                 <div class="form-field">
@@ -238,7 +240,7 @@
                                     <textarea name="feedback" id="id_q_feedback_{{ resp.pk }}" rows="2" class="form-control" placeholder="Constructive remarks or guidance...">{{ resp.feedback }}</textarea>
                                 </div>
                             </div>
-                            <div class="form-actions" style="margin-top: 0.75rem;">
+                            <div class="u-mt-0-75 form-actions">
                                 <button type="submit" class="button button--primary button--sm">
                                     <i class="fi fi-rr-disk" aria-hidden="true"></i> Save Feedback
                                 </button>

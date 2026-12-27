@@ -1,3 +1,5 @@
+from functools import cached_property
+
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
@@ -38,6 +40,7 @@ from core.permissions import (
     AdminRequiredMixin,
     RoleAccessRequiredMixin,
     has_role_permission,
+    visible_work,
 )
 from core.views.mixins import AdminCreateView, AdminDeleteView, AdminUpdateView
 
@@ -228,9 +231,10 @@ class CohortManageView(RoleAccessRequiredMixin, DetailView):
         context["activities"] = list(
             self.object.activities.select_related("term").order_by("term__sequence", "sequence", "start_date")
         )
-        context["history"] = list(
-            self.object.change_history.select_related("actor")[:25]
-        )
+        if has_role_permission(self.request.user, "audit_log", "read", self.object):
+            context["history"] = list(
+                self.object.change_history.select_related("actor")[:25]
+            )
         context["mentor_assignments"] = list(
             self.object.mentor_assignments.filter(is_active=True).select_related("mentor", "mentee", "assigned_by")
         )
@@ -422,7 +426,7 @@ class CohortTermDetailView(RoleAccessRequiredMixin, DetailView):
 
     def get_queryset(self):
         return Term.objects.filter(cohort=self.cohort).prefetch_related(
-            "resources", "activities", "tasks", "questions"
+            "resources", "activities"
         )
 
     def post(self, request, *args, **kwargs):
@@ -463,19 +467,24 @@ class CohortTermDetailView(RoleAccessRequiredMixin, DetailView):
         context["images"] = [r for r in resources if r.is_image]
         context["links"] = [r for r in resources if r.is_link]
         context["activities"] = list(self.object.activities.all().order_by("sequence", "start_date"))
-        context["tasks"] = list(self.object.tasks.all().order_by("sequence", "due_date"))
-        context["questions"] = list(self.object.questions.all().order_by("sequence", "due_date"))
+        context["tasks"] = visible_work(
+            self.request.user, self.cohort, self.object.tasks.all()
+        ).order_by("sequence", "due_date")
+        context["questions"] = visible_work(
+            self.request.user, self.cohort, self.object.questions.all()
+        ).order_by("sequence", "due_date")
         context["can_manage_tasks"] = has_role_permission(
             self.request.user, "tasks", "create", cohort=self.cohort
         )
         context["can_manage_questions"] = has_role_permission(
             self.request.user, "questions", "create", cohort=self.cohort
         )
-        context["history"] = list(
-            self.cohort.change_history.filter(
-                Q(entity_name__icontains=self.object.name) | Q(description__icontains=self.object.name)
-            ).select_related("actor")[:15]
-        )
+        if has_role_permission(self.request.user, "audit_log", "read", self.cohort):
+            context["history"] = list(
+                self.cohort.change_history.filter(
+                    Q(entity_name__icontains=self.object.name) | Q(description__icontains=self.object.name)
+                ).select_related("actor")[:15]
+            )
         context["resource_form"] = kwargs.get("resource_form") or TermResourceForm(term=self.object)
         return context
 
@@ -913,6 +922,12 @@ class AuditTrailReviewView(RoleAccessRequiredMixin, ListView):
     permission_resource = "audit_log"
     permission_action = "read"
 
+    @cached_property
+    def audit_cohort_ids(self):
+        user = self.request.user
+        ids = user.cohort_memberships.values_list("cohort_id", flat=True)
+        return [cid for cid in set(ids) if has_role_permission(user, "audit_log", "read", cid)]
+
     def get_queryset(self):
         qs = ChangeHistory.objects.select_related(
             "actor", "cohort", "cohort__chapter"
@@ -920,10 +935,7 @@ class AuditTrailReviewView(RoleAccessRequiredMixin, ListView):
 
         # Non-platform admins only view logs for cohorts they actively belong to
         if not getattr(self.request.user, "is_platform_admin", False):
-            user_cohort_ids = self.request.user.cohort_memberships.filter(
-                is_active=True
-            ).values_list("cohort_id", flat=True)
-            qs = qs.filter(cohort_id__in=user_cohort_ids)
+            qs = qs.filter(cohort_id__in=self.audit_cohort_ids)
 
         action = self.request.GET.get("action", "").strip()
         if action:
@@ -952,8 +964,7 @@ class AuditTrailReviewView(RoleAccessRequiredMixin, ListView):
         context = super().get_context_data(**kwargs)
         cohort_filter = {}
         if not getattr(self.request.user, "is_platform_admin", False):
-            cohort_filter["memberships__user"] = self.request.user
-            cohort_filter["memberships__is_active"] = True
+            cohort_filter["pk__in"] = self.audit_cohort_ids
 
         context.update(
             actions=ChangeHistory.Action.choices,

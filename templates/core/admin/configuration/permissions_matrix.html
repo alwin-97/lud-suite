@@ -17,12 +17,12 @@
 </section>
 
 {# Guidance Box #}
-<div class="card" style="margin-bottom: 2rem; padding: 1.25rem 1.5rem; background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--brand, #00875a); border-radius: 8px;">
-    <h3 style="margin: 0 0 0.5rem 0; font-size: 1rem; display: flex; align-items: center; gap: 0.5rem;">
-        <i class="fi fi-rr-shield-check" aria-hidden="true" style="color: var(--brand, #00875a);"></i>
+<div class="u-mb-2 u-p-1-25-1-5 u-bg-surface u-border-1px-solid-line u-border-left-4px-solid-green u-border-radius-8px card">
+    <h3 class="u-row-center u-m-0-0-5-0 u-text-1 u-gap-0-5">
+        <i class="u-color-green fi fi-rr-shield-check" aria-hidden="true"></i>
         Role-Based Access Control (RBAC) Architecture
     </h3>
-    <p style="margin: 0; font-size: 0.9rem; color: var(--ink); line-height: 1.5;">
+    <p class="u-m-0 u-text-0-9 u-color-ink u-line-height-1-5">
         Permissions configured here govern what cohort members can see and do within their assigned cohorts.
         <strong>Platform Administrators</strong> always retain full system-wide CRUD access.
         If a permission is not explicitly saved in the database, the system defaults defined in platform configuration apply automatically.
@@ -33,17 +33,17 @@
     {% csrf_token %}
 
     {% for role in roles_matrix %}
-        <section class="section-block" style="margin-bottom: 2.5rem;">
-            <div class="card" style="overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: var(--surface);">
+        <section class="u-mb-2-5 section-block">
+            <div class="u-overflow-hidden u-panel card">
                 {# Card Header #}
-                <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; padding: 1.25rem 1.5rem; background: var(--neutral-soft, #f7f9fa); border-bottom: 2px solid var(--line);">
-                    <div style="display: flex; align-items: center; gap: 0.75rem;">
-                        <span class="role-chip" style="font-size: 1rem; padding: 0.35rem 0.8rem; font-weight: 600;">
+                <div class="u-row-between u-wrap u-gap-1 u-p-1-25-1-5 u-bg-neutral-soft u-border-bottom-2px-solid-line">
+                    <div class="u-row-center u-gap-0-75">
+                        <span class="u-text-1 u-p-0-35-0-8 u-weight-600 role-chip">
                             <i class="fi fi-rr-user" aria-hidden="true"></i> {{ role.label }}
                         </span>
-                        <small class="cell-note" style="font-size: 0.85rem;">Internal role key: <code>{{ role.code }}</code></small>
+                        <small class="u-text-0-85 cell-note">Internal role key: <code>{{ role.code }}</code></small>
                     </div>
-                    <div style="display: flex; align-items: center; gap: 0.5rem;">
+                    <div class="u-row-center u-gap-0-5">
                         <button type="button" class="button button--secondary button--sm check-all-btn" data-role="{{ role.code }}">
                             <i class="fi fi-rr-check" aria-hidden="true"></i> Select all
                         </button>
@@ -54,72 +54,68 @@
                 </div>
 
                 {# Matrix Table #}
-                <div style="overflow-x: auto;">
-                    <table class="table" style="width: 100%; border-collapse: collapse; font-size: 0.9rem;">
+                <div class="u-overflow-x-auto">
+                    <table class="u-width-100 u-border-collapse u-text-0-9 table">
                         <thead>
-                            <tr style="border-bottom: 1px solid var(--line); text-align: left; background: var(--surface);">
-                                <th style="padding: 0.9rem 1.5rem; width: 45%;">Resource &amp; Scope</th>
-                                <th style="padding: 0.9rem 1rem; text-align: center; width: 13%;">
+                            <tr class="u-border-bottom-1px-solid-line u-text-align-left u-bg-surface">
+                                <th class="u-p-0-9-1-5 u-width-45">Resource &amp; Scope</th>
+                                <th class="u-p-0-9-1 u-text-align-center u-width-13">
                                     <span title="Permission to create new entries">Create</span>
                                 </th>
-                                <th style="padding: 0.9rem 1rem; text-align: center; width: 13%;">
+                                <th class="u-p-0-9-1 u-text-align-center u-width-13">
                                     <span title="Permission to view and read entries">Read</span>
                                 </th>
-                                <th style="padding: 0.9rem 1rem; text-align: center; width: 13%;">
+                                <th class="u-p-0-9-1 u-text-align-center u-width-13">
                                     <span title="Permission to modify existing entries">Update</span>
                                 </th>
-                                <th style="padding: 0.9rem 1rem; text-align: center; width: 13%;">
+                                <th class="u-p-0-9-1 u-text-align-center u-width-13">
                                     <span title="Permission to delete or remove entries">Delete</span>
                                 </th>
                             </tr>
                         </thead>
                         <tbody>
                             {% for res in role.resources %}
-                                <tr style="border-bottom: 1px solid var(--line);">
-                                    <td style="padding: 1rem 1.5rem;">
-                                        <div style="display: flex; align-items: center; gap: 0.5rem;">
-                                            <strong style="color: var(--ink); font-size: 0.95rem;">{{ res.label }}</strong>
+                                <tr class="u-border-bottom-1px-solid-line">
+                                    <td class="u-p-1-1-5">
+                                        <div class="u-row-center u-gap-0-5">
+                                            <strong class="u-color-ink u-text-0-95">{{ res.label }}</strong>
                                             {% if res.is_custom %}
-                                                <span class="role-chip" style="font-size: 0.7rem; background: var(--blue-soft, #e2edf9); color: var(--blue, #1a67b8);">Custom</span>
+                                                <span class="u-text-0-7 u-bg-blue-soft u-color-blue role-chip">Custom</span>
                                             {% else %}
-                                                <span class="role-chip" style="font-size: 0.7rem;">Default</span>
+                                                <span class="u-text-0-7 role-chip">Default</span>
                                             {% endif %}
                                         </div>
-                                        <small class="cell-note" style="display: block; margin-top: 0.25rem;">{{ res.description }}</small>
+                                        <small class="u-block u-mt-0-25 cell-note">{{ res.description }}</small>
                                     </td>
                                     {# Create #}
-                                    <td style="padding: 1rem; text-align: center; vertical-align: middle;">
-                                        <label style="cursor: pointer; display: inline-flex; align-items: center; justify-content: center; width: 100%; height: 100%;">
+                                    <td class="u-p-1 u-text-align-center u-vertical-align-middle">
+                                        <label class="u-cursor-pointer u-inline-flex u-items-center u-justify-center u-width-100 u-height-100">
                                             <input type="checkbox" name="perm_{{ role.code }}_{{ res.code }}_create"
-                                                   class="perm-checkbox perm-{{ role.code }}"
-                                                   style="width: 18px; height: 18px; cursor: pointer; accent-color: var(--brand, #00875a);"
+                                                   class="u-width-18px u-height-18px u-cursor-pointer u-accent-color-green perm-checkbox perm-{{ role.code }}"
                                                    {% if res.can_create %}checked{% endif %}>
                                         </label>
                                     </td>
                                     {# Read #}
-                                    <td style="padding: 1rem; text-align: center; vertical-align: middle;">
-                                        <label style="cursor: pointer; display: inline-flex; align-items: center; justify-content: center; width: 100%; height: 100%;">
+                                    <td class="u-p-1 u-text-align-center u-vertical-align-middle">
+                                        <label class="u-cursor-pointer u-inline-flex u-items-center u-justify-center u-width-100 u-height-100">
                                             <input type="checkbox" name="perm_{{ role.code }}_{{ res.code }}_read"
-                                                   class="perm-checkbox perm-{{ role.code }}"
-                                                   style="width: 18px; height: 18px; cursor: pointer; accent-color: var(--brand, #00875a);"
+                                                   class="u-width-18px u-height-18px u-cursor-pointer u-accent-color-green perm-checkbox perm-{{ role.code }}"
                                                    {% if res.can_read %}checked{% endif %}>
                                         </label>
                                     </td>
                                     {# Update #}
-                                    <td style="padding: 1rem; text-align: center; vertical-align: middle;">
-                                        <label style="cursor: pointer; display: inline-flex; align-items: center; justify-content: center; width: 100%; height: 100%;">
+                                    <td class="u-p-1 u-text-align-center u-vertical-align-middle">
+                                        <label class="u-cursor-pointer u-inline-flex u-items-center u-justify-center u-width-100 u-height-100">
                                             <input type="checkbox" name="perm_{{ role.code }}_{{ res.code }}_update"
-                                                   class="perm-checkbox perm-{{ role.code }}"
-                                                   style="width: 18px; height: 18px; cursor: pointer; accent-color: var(--brand, #00875a);"
+                                                   class="u-width-18px u-height-18px u-cursor-pointer u-accent-color-green perm-checkbox perm-{{ role.code }}"
                                                    {% if res.can_update %}checked{% endif %}>
                                         </label>
                                     </td>
                                     {# Delete #}
-                                    <td style="padding: 1rem; text-align: center; vertical-align: middle;">
-                                        <label style="cursor: pointer; display: inline-flex; align-items: center; justify-content: center; width: 100%; height: 100%;">
+                                    <td class="u-p-1 u-text-align-center u-vertical-align-middle">
+                                        <label class="u-cursor-pointer u-inline-flex u-items-center u-justify-center u-width-100 u-height-100">
                                             <input type="checkbox" name="perm_{{ role.code }}_{{ res.code }}_delete"
-                                                   class="perm-checkbox perm-{{ role.code }}"
-                                                   style="width: 18px; height: 18px; cursor: pointer; accent-color: var(--brand, #00875a);"
+                                                   class="u-width-18px u-height-18px u-cursor-pointer u-accent-color-green perm-checkbox perm-{{ role.code }}"
                                                    {% if res.can_delete %}checked{% endif %}>
                                         </label>
                                     </td>
@@ -133,15 +129,15 @@
     {% endfor %}
 
     {# Actions Bar #}
-    <div class="card" style="position: sticky; bottom: 1rem; z-index: 10; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; padding: 1.25rem 1.5rem; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 4px 14px rgba(0,0,0,0.08);">
-        <div style="display: flex; align-items: center; gap: 0.75rem;">
+    <div class="u-panel u-row-between u-position-sticky u-bottom-1 u-z-index-10 u-wrap u-gap-1 u-p-1-25-1-5 u-box-shadow-floating card">
+        <div class="u-row-center u-gap-0-75">
             <button type="submit" class="button button--primary">
                 <i class="fi fi-rr-disk" aria-hidden="true"></i> Save Permissions Matrix
             </button>
             <a href="{% url 'configuration_home' %}" class="button button--secondary">Cancel</a>
         </div>
         <div>
-            <button type="submit" name="action" value="reset_defaults" class="button button--secondary" data-confirm="Reset all role permissions to platform system defaults? This will erase custom overrides." style="color: var(--danger, #c92a2a);">
+            <button type="submit" name="action" value="reset_defaults" class="u-color-danger button button--secondary" data-confirm="Reset all role permissions to platform system defaults? This will erase custom overrides.">
                 <i class="fi fi-rr-refresh" aria-hidden="true"></i> Reset to System Defaults
             </button>
         </div>

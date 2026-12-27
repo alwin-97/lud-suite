@@ -7,7 +7,7 @@
 
     var root = document.documentElement;
     var STORAGE_KEY = 'lud-admin-sidebar';
-    var narrowViewport = window.matchMedia('(max-width: 1100px)');
+    var narrowViewport = window.matchMedia('(max-width: 640px)');
     var preferredCollapsed = false;
     try { preferredCollapsed = localStorage.getItem(STORAGE_KEY) === 'collapsed'; } catch (e) {}
 
