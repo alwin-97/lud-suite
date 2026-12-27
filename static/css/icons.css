@@ -1,0 +1,100 @@
+/* Material Symbols Rounded subset from Google Fonts, Apache 2.0.
+   Axes: opsz 24, wght 400, FILL 0..1, GRAD 0. Include any new symbol in
+   the font subset as well as adding the selector below.
+   Retain the existing icon selectors used in templates and scripts. */
+@font-face {
+    font-family: "Material Symbols Rounded";
+    font-style: normal;
+    font-weight: 400;
+    src: url("../fonts/material-symbols-rounded.woff2");
+}
+
+.fi {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    font: normal 400 1em/1 "Material Symbols Rounded";
+    font-feature-settings: "liga";
+    letter-spacing: normal;
+    text-transform: none;
+    white-space: nowrap;
+    vertical-align: middle;
+    -webkit-font-smoothing: antialiased;
+}
+
+.fi::before { content: var(--symbol); }
+.active .fi { font-variation-settings: "FILL" 1; }
+
+.fi-rr-activities { --symbol: "event_note"; }
+.fi-rr-angle-small-down { --symbol: "keyboard_arrow_down"; }
+.fi-rr-apps { --symbol: "dashboard"; }
+.fi-rr-arrow-left { --symbol: "arrow_back"; }
+.fi-rr-arrow-right { --symbol: "arrow_forward"; }
+.fi-rr-arrow-up-right-from-square { --symbol: "open_in_new"; }
+.fi-rr-ban { --symbol: "block"; }
+.fi-rr-book-alt { --symbol: "menu_book"; }
+.fi-rr-bulb { --symbol: "lightbulb"; }
+.fi-rr-calendar { --symbol: "calendar_month"; }
+.fi-rr-chapters { --symbol: "account_tree"; }
+.fi-rr-check { --symbol: "check"; }
+.fi-rr-check-circle { --symbol: "check_circle"; }
+.fi-rr-chevron { --symbol: "chevron_right"; }
+.fi-rr-clip { --symbol: "attach_file"; }
+.fi-rr-clock { --symbol: "schedule"; }
+.fi-rr-comment { --symbol: "chat_bubble"; }
+.fi-rr-comment-check { --symbol: "rate_review"; }
+.fi-rr-cross { --symbol: "close"; }
+.fi-rr-cross-circle { --symbol: "cancel"; }
+.fi-rr-cross-small { --symbol: "close"; }
+.fi-rr-disk { --symbol: "save"; }
+.fi-rr-document { --symbol: "description"; }
+.fi-rr-document-signed { --symbol: "assignment"; }
+.fi-rr-download { --symbol: "download"; }
+.fi-rr-edit { --symbol: "edit_note"; }
+.fi-rr-envelope { --symbol: "mail"; }
+.fi-rr-expand { --symbol: "open_in_full"; }
+.fi-rr-eye { --symbol: "visibility"; }
+.fi-rr-eye-off { --symbol: "visibility_off"; }
+.fi-rr-filter { --symbol: "filter_list"; }
+.fi-rr-flag { --symbol: "flag"; }
+.fi-rr-folder { --symbol: "folder"; }
+.fi-rr-folder-open { --symbol: "folder_open"; }
+.fi-rr-forward { --symbol: "arrow_forward"; }
+.fi-rr-graduation-cap { --symbol: "school"; }
+.fi-rr-home { --symbol: "home"; }
+.fi-rr-info { --symbol: "info"; }
+.fi-rr-interrogation { --symbol: "help"; }
+.fi-rr-link-alt { --symbol: "link"; }
+.fi-rr-location { --symbol: "location_on"; }
+.fi-rr-lock { --symbol: "lock"; }
+.fi-rr-menu-burger { --symbol: "menu"; }
+.fi-rr-network { --symbol: "hub"; }
+.fi-rr-paper-plane { --symbol: "send"; }
+.fi-rr-pause { --symbol: "pause"; }
+.fi-rr-pencil { --symbol: "edit"; }
+.fi-rr-picture { --symbol: "image"; }
+.fi-rr-play { --symbol: "play_arrow"; }
+.fi-rr-plus { --symbol: "add"; }
+.fi-rr-print { --symbol: "print"; }
+.fi-rr-programs { --symbol: "category"; }
+.fi-rr-questions { --symbol: "quiz"; }
+.fi-rr-refresh { --symbol: "refresh"; }
+.fi-rr-search { --symbol: "search"; }
+.fi-rr-search-alt { --symbol: "search"; }
+.fi-rr-settings { --symbol: "settings"; }
+.fi-rr-settings-sliders { --symbol: "tune"; }
+.fi-rr-shield-check { --symbol: "verified_user"; }
+.fi-rr-sign-out-alt { --symbol: "logout"; }
+.fi-rr-tasks { --symbol: "task_alt"; }
+.fi-rr-time-fast { --symbol: "timelapse"; }
+.fi-rr-time-forward { --symbol: "event_upcoming"; }
+.fi-rr-time-past { --symbol: "history"; }
+.fi-rr-trash { --symbol: "delete"; }
+.fi-rr-triangle-warning { --symbol: "warning"; }
+.fi-rr-user { --symbol: "person"; }
+.fi-rr-user-add { --symbol: "person_add"; }
+.fi-rr-user-arrows-swap { --symbol: "swap_horiz"; }
+.fi-rr-user-tie { --symbol: "supervisor_account"; }
+.fi-rr-users { --symbol: "group"; }
+.fi-rr-users-alt { --symbol: "groups"; }

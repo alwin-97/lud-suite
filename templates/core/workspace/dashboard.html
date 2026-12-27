@@ -1,0 +1,69 @@
+{% extends "layouts/admin.html" %}
+{% load static ui %}
+
+{% block title %}My workspace{% endblock %}
+{% block page_styles %}
+    <link rel="stylesheet" href="{% static 'css/pages/workspace.css' %}">
+{% endblock %}
+
+{% block body_class %}dashboard-page{% endblock %}
+
+{% block page_content %}
+{% page_header eyebrow="My workspace" title=title description="View your memberships, learning materials and shared resources." %}
+    <a href="{% url 'resource_library' %}" class="button button--primary" data-resource-drawer>
+        <i class="fi fi-rr-folder" aria-hidden="true"></i> Browse resources
+    </a>
+{% endpage_header %}
+
+{% if cohort_groups %}
+<section class="stat-grid workspace-stats" aria-label="Learning overview">
+    {% include "components/stat_card.html" with icon="users-alt" label="Active cohorts" value=cohort_groups|length href="#cohorts" only %}
+    {% include "components/stat_card.html" with icon="book-alt" label="Active terms" value=term_count only %}
+    {% include "components/stat_card.html" with icon="tasks" label="Tasks" value=task_count only %}
+    {% include "components/stat_card.html" with icon="questions" label="Questions" value=question_count only %}
+</section>
+
+<section id="cohorts" class="section-block">
+    {% include "components/section_heading.html" with eyebrow="Learning" title="My cohorts" only %}
+    <div class="workspace-cohorts">
+        {% for group in cohort_groups %}
+            {% with cohort=group.cohort %}
+            <article class="workspace-cohort" id="cohort-{{ cohort.pk }}">
+                <header class="workspace-cohort-header">
+                    <div>
+                        <h3>{{ cohort.name }}</h3>
+                        <small class="muted">{{ cohort.chapter.location.program.name }} · {{ cohort.chapter.location.name }} · {{ cohort.chapter.name }}</small>
+                    </div>
+                    <div class="role-list">
+                        {% for role in group.roles %}<span class="role-chip">{{ role }}</span>{% endfor %}
+                    </div>
+                </header>
+                {% if cohort.terms.all %}
+                    {% include "core/workspace/terms.html" with cohort=cohort only %}
+                {% else %}
+                    <p class="muted">No active terms in this cohort yet.</p>
+                {% endif %}
+            </article>
+            {% endwith %}
+        {% endfor %}
+    </div>
+</section>
+{% endif %}
+
+{% if scope_memberships %}
+<section class="section-block">
+    {% include "components/section_heading.html" with eyebrow="Memberships" title="My groups" only %}
+    <div class="action-grid dashboard-actions">
+        {% for membership in scope_memberships %}
+            <div class="workspace-cohort-header workspace-cohort">
+                <strong>{{ membership.scope_label }}</strong>
+                <span class="role-chip">{{ membership.get_role_display }}</span>
+            </div>
+        {% endfor %}
+    </div>
+</section>
+{% endif %}
+
+{% include "core/workspace/mentorship.html" %}
+{% if can_read_reports %}{% include "core/workspace/reports.html" %}{% endif %}
+{% endblock %}

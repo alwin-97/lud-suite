@@ -1,0 +1,68 @@
+/* Light Material theme. The brand green is primary and blue is secondary. */
+:root {
+    color-scheme: light;
+    --ink: #18251f;
+    --muted: #52615a;
+    --green: #146c47;
+    --green-dark: #094a32;
+    --green-soft: #c2efd5;
+    --green-faint: #e5f7ec;
+    --blue: #235f98;
+    --blue-soft: #dcecff;
+    --violet: #684898;
+    --violet-soft: #efe6ff;
+    --peach: #884926;
+    --peach-soft: #ffe8d7;
+    --danger: #ab251e;
+    --danger-soft: #ffebe8;
+    --warning: #755600;
+    --warning-soft: #fff1c8;
+    --line: #dde6df;
+    --line-strong: #a6b7ae;
+    --hover: rgb(22 62 44 / 7%);
+    --row-hover: #f2f8f4;
+    --neutral-soft: #e9f0eb;
+    --subtle: #64736b;
+    --tooltip: #25352e;
+    --on-brand: #fff;
+    --on-brand-soft: #d7f5e3;
+    --background: #eff5f1;
+    --surface: #fff;
+    --surface-low: #f6f9f7;
+    --surface-high: #e2ece6;
+    --outline: #788a80;
+    --scrim: rgb(12 28 21 / 38%);
+    --radius-small: 10px;
+    --radius-medium: 16px;
+    --radius-large: 24px;
+    --radius-xl: 32px;
+    --radius-full: 999px;
+    --elevation-1: 0 2px 6px rgb(17 53 35 / 14%);
+    --elevation-2: 0 4px 12px rgb(17 53 35 / 10%), 0 12px 36px rgb(17 53 35 / 10%);
+    --ease: cubic-bezier(.2, 0, 0, 1);
+    --app-bar-height: 72px;
+    --sidebar-width: 260px;
+    --sidebar-collapsed-width: 76px;
+}
+
+@media (max-width: 640px) {
+    :root {
+        --app-bar-height: 60px;
+        --sidebar-collapsed-width: 64px;
+        --radius-large: 18px;
+    }
+}
+
+:focus-visible {
+    outline: 3px solid var(--blue);
+    outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}

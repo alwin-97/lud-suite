@@ -1,0 +1,242 @@
+{% extends "layouts/admin.html" %}
+{% load ui static %}
+
+{% block title %}{{ task.title }} · {{ term.name }} · {{ cohort.name }}{% endblock %}
+
+{% block page_content %}
+{% with points=task.points|default_if_none:"N/A"|stringformat:"s" %}
+{% page_header eyebrow=cohort.name|add:" · "|add:term.name title=task.title description="Target: "|add:task.get_target_audience_display|add:" · Max points: "|add:points %}
+    <a href="{% url 'cohort_term_detail' cohort.pk term.pk %}" class="button button--secondary">
+        <i class="fi fi-rr-arrow-left" aria-hidden="true"></i> Back to {{ term.name }}
+    </a>
+    {% if can_manage %}
+        <a href="{% url 'cohort_term_task_edit' cohort.pk term.pk task.pk %}" data-form-drawer class="button button--secondary">
+            <i class="fi fi-rr-pencil" aria-hidden="true"></i> Edit task
+        </a>
+    {% endif %}
+    {% if can_delete %}
+        <form method="post" action="{% url 'cohort_term_task_delete' cohort.pk term.pk task.pk %}" data-confirm="Are you sure you want to delete this task and all its submissions?">
+            {% csrf_token %}
+            <button type="submit" class="u-color-danger button button--secondary">
+                <i class="fi fi-rr-trash" aria-hidden="true"></i> Delete task
+            </button>
+        </form>
+    {% endif %}
+{% endpage_header %}
+{% endwith %}
+
+{# Task Overview & Requirements #}
+<div class="u-panel u-mb-space u-p-1-5 card">
+    <div class="u-row-between u-wrap u-gap-0-75 u-mb-1">
+        <div class="u-row-center u-gap-0-5 u-wrap">
+            <span class="role-chip">{{ task.get_target_audience_display }}</span>
+            {% if task.due_date %}
+                <span class="u-bg-blue-soft u-color-blue role-chip">
+                    <i class="fi fi-rr-calendar" aria-hidden="true"></i> Due: {{ task.due_date|date:"d M Y" }}
+                </span>
+            {% endif %}
+            <span class="u-bg-green-soft u-color-green-dark role-chip">
+                Points: {{ task.points|default_if_none:"N/A" }}
+            </span>
+            {% status_badge task.is_active %}
+        </div>
+        <div class="u-text-0-85 u-color-muted">
+            Accepts: <strong>{{ task.allowed_types_display }}</strong>
+        </div>
+    </div>
+    
+    <div class="u-text-1 u-line-height-1-6 u-color-ink u-white-space-pre-line">
+        {{ task.description }}
+    </div>
+</div>
+
+{% if can_submit %}
+{# Participant's Submission Block #}
+<section class="section-block">
+    <div class="section-heading">
+        <div>
+            <p class="eyebrow">Your Work</p>
+            <h2>My Submission</h2>
+        </div>
+    </div>
+
+    {% if my_submission %}
+        <div class="u-mb-1-5 u-p-1-5 u-panel card">
+            <div class="u-row-between u-wrap u-gap-0-75 u-mb-1-25">
+                <div class="u-row-center u-gap-0-75">
+                    <span class="{{ my_submission.status_badge_class }}">{{ my_submission.get_status_display }}</span>
+                    {% if my_submission.score is not None %}
+                        <strong class="u-text-1-1 u-color-green-dark">Score: {{ my_submission.score }} / {{ task.points }}</strong>
+                    {% endif %}
+                </div>
+                <small class="cell-note">Submitted on {{ my_submission.submitted_at|date:"d M Y, H:i" }}</small>
+            </div>
+
+            {% if my_submission.feedback %}
+                <div class="u-mb-1-25 u-p-1-1-25 u-border-left-4px-solid-blue u-bg-blue-soft u-border-radius-4px">
+                    <strong class="u-block u-text-0-9 u-color-blue u-mb-0-25">
+                        <i class="fi fi-rr-comment" aria-hidden="true"></i> Reviewer Feedback
+                        {% if my_submission.reviewed_by %}by {{ my_submission.reviewed_by.get_full_name|default:my_submission.reviewed_by.username }}{% endif %}
+                        {% if my_submission.reviewed_at %}({{ my_submission.reviewed_at|date:"d M Y, H:i" }}){% endif %}:
+                    </strong>
+                    <p class="u-m-0 u-text-0-95 u-color-ink">{{ my_submission.feedback }}</p>
+                </div>
+            {% endif %}
+
+            <div class="u-stack u-gap-1">
+                {% if my_submission.text_response %}
+                    <div>
+                        <strong class="u-block u-text-0-85 u-color-muted u-text-transform-uppercase u-mb-0-25">Written Response</strong>
+                        <div class="u-p-1 u-bg-background u-border-radius-6px u-white-space-pre-line u-text-0-95">
+                            {{ my_submission.text_response }}
+                        </div>
+                    </div>
+                {% endif %}
+
+                {% if my_submission.file_submission %}
+                    <div>
+                        <strong class="u-block u-text-0-85 u-color-muted u-text-transform-uppercase u-mb-0-25">Document Attachment</strong>
+                        <a href="{{ my_submission.file_submission.url }}" target="_blank" rel="noopener noreferrer" class="button button--secondary button--sm">
+                            <i class="fi fi-rr-download" aria-hidden="true"></i> Download File ({{ my_submission.file_extension|upper }})
+                        </a>
+                    </div>
+                {% endif %}
+
+                {% if my_submission.image_submission %}
+                    <div>
+                        <strong class="u-block u-text-0-85 u-color-muted u-text-transform-uppercase u-mb-0-25">Image Submission</strong>
+                        <div class="u-max-width-400px u-border-radius-6px u-overflow-hidden u-border-1px-solid-line">
+                            <img src="{{ my_submission.image_submission.url }}" alt="Submission image" class="u-width-100 u-height-auto u-block">
+                        </div>
+                    </div>
+                {% endif %}
+
+                {% if my_submission.url_submission %}
+                    <div>
+                        <strong class="u-block u-text-0-85 u-color-muted u-text-transform-uppercase u-mb-0-25">External Link</strong>
+                        <a href="{{ my_submission.url_submission }}" target="_blank" rel="noopener noreferrer" class="u-color-blue u-text-decoration-underline u-word-break-break-all">
+                            {{ my_submission.url_submission }} <i class="u-text-0-8 fi fi-rr-arrow-up-right-from-square" aria-hidden="true"></i>
+                        </a>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+
+    {% endif %}
+    {% if my_submission %}
+        {% include "components/forms/inline_drawer.html" with title="Update or resubmit your work" form=submission_form csrf_token=csrf_token only %}
+    {% else %}
+        {% include "components/forms/inline_drawer.html" with title="Submit work" form=submission_form csrf_token=csrf_token only %}
+    {% endif %}
+</section>
+{% endif %}
+
+{# Manager / Reviewer Submissions Section #}
+{% if can_manage %}
+<section class="u-mt-2-5 section-block">
+    <div class="section-heading">
+        <div>
+            <p class="eyebrow">Review &amp; Grade</p>
+            <h2>Cohort Submissions ({{ submissions|length }})</h2>
+        </div>
+    </div>
+
+    {% if submissions %}
+        <div class="u-stack u-gap-1-25">
+            {% for sub in submissions %}
+                <div class="u-p-1-25-1-5 u-panel card">
+                    <div class="u-row-between u-wrap u-gap-0-75 u-mb-1">
+                        <div>
+                            <strong class="u-text-1-05">{{ sub.user.get_full_name|default:sub.user.username }}</strong>
+                            <small class="u-block cell-note">{{ sub.user.email }} · Submitted: {{ sub.submitted_at|date:"d M Y, H:i" }}</small>
+                        </div>
+                        <div class="u-row-center u-gap-0-75">
+                            <span class="{{ sub.status_badge_class }}">{{ sub.get_status_display }}</span>
+                            {% if sub.score is not None %}
+                                <strong class="u-text-1 u-color-green-dark">{{ sub.score }} / {{ task.points }} pts</strong>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    {# Submitted content items #}
+                    <div class="u-stack u-gap-0-75 u-mb-1-25 u-p-1 u-bg-background u-border-radius-6px">
+                        {% if sub.text_response %}
+                            <div>
+                                <small class="u-block u-weight-600 u-color-muted u-mb-0-25">Written Response:</small>
+                                <p class="u-m-0 u-text-0-95 u-line-height-1-5 u-white-space-pre-line">{{ sub.text_response }}</p>
+                            </div>
+                        {% endif %}
+
+                        <div class="u-row-center u-gap-1 u-wrap">
+                            {% if sub.file_submission %}
+                                <a href="{{ sub.file_submission.url }}" target="_blank" rel="noopener noreferrer" class="button button--secondary button--sm">
+                                    <i class="fi fi-rr-download" aria-hidden="true"></i> Download File ({{ sub.file_extension|upper }})
+                                </a>
+                            {% endif %}
+
+                            {% if sub.image_submission %}
+                                <a href="{{ sub.image_submission.url }}" target="_blank" rel="noopener noreferrer" class="button button--secondary button--sm">
+                                    <i class="fi fi-rr-picture" aria-hidden="true"></i> View Image Attachment
+                                </a>
+                            {% endif %}
+
+                            {% if sub.url_submission %}
+                                <a href="{{ sub.url_submission }}" target="_blank" rel="noopener noreferrer" class="button button--secondary button--sm">
+                                    <i class="fi fi-rr-arrow-up-right-from-square" aria-hidden="true"></i> Open URL
+                                </a>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    {% if sub.feedback %}
+                        <div class="u-mb-1 u-text-0-9 u-color-muted">
+                            <strong>Current Feedback:</strong> {{ sub.feedback }}
+                            {% if sub.reviewed_by %}<span class="cell-note">(by {{ sub.reviewed_by.get_full_name|default:sub.reviewed_by.username }})</span>{% endif %}
+                        </div>
+                    {% endif %}
+
+                    {# Review / Score Form #}
+                    <details data-inline-drawer data-title="Review work by {{ sub.user.get_full_name|default:sub.user.username }}">
+                        <summary class="button button--secondary button--sm">
+                            <i class="fi fi-rr-edit" aria-hidden="true"></i> Grade / Review this submission
+                        </summary>
+                        <form method="post" action="{% url 'task_submission_review' cohort.pk term.pk task.pk sub.pk %}" class="form-card form-card--wide admin-form">
+                            {% csrf_token %}
+                            <div class="form-grid">
+                                <div class="form-field">
+                                    <label class="form-label" for="id_status_{{ sub.pk }}">Status</label>
+                                    <select name="status" id="id_status_{{ sub.pk }}" class="form-control">
+                                        <option value="submitted" {% if sub.status == 'submitted' %}selected{% endif %}>Submitted</option>
+                                        <option value="reviewed" {% if sub.status == 'reviewed' %}selected{% endif %}>Reviewed</option>
+                                        <option value="approved" {% if sub.status == 'approved' %}selected{% endif %}>Approved</option>
+                                        <option value="needs_revision" {% if sub.status == 'needs_revision' %}selected{% endif %}>Needs Revision</option>
+                                    </select>
+                                </div>
+                                <div class="form-field">
+                                    <label class="form-label" for="id_score_{{ sub.pk }}">Score (Max {{ task.points }})</label>
+                                    <input type="number" step="0.5" max="{{ task.points }}" min="0" name="score" id="id_score_{{ sub.pk }}" class="form-control" value="{{ sub.score|default_if_none:'' }}" placeholder="e.g. 95">
+                                </div>
+                                <div class="form-field form-field--full">
+                                    <label class="form-label" for="id_feedback_{{ sub.pk }}">Feedback &amp; Remarks</label>
+                                    <textarea name="feedback" id="id_feedback_{{ sub.pk }}" rows="2" class="form-control" placeholder="Constructive feedback, remarks, or notes...">{{ sub.feedback }}</textarea>
+                                </div>
+                            </div>
+                            <div class="u-mt-0-75 form-actions">
+                                <button type="submit" class="button button--primary button--sm">
+                                    <i class="fi fi-rr-disk" aria-hidden="true"></i> Save Review
+                                </button>
+                            </div>
+                        </form>
+                    </details>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="form-card">
+            <p class="muted">No participants have submitted work for this task yet.</p>
+        </div>
+    {% endif %}
+</section>
+{% endif %}
+
+{% endblock %}
