@@ -1,0 +1,234 @@
+{% extends "layouts/admin.html" %}
+{% load ui static %}
+
+{% block title %}{{ question.title }} · {{ term.name }} · {{ cohort.name }}{% endblock %}
+
+{% block page_content %}
+{% with program=cohort.chapter.location.program %}
+{% page_header eyebrow=cohort.name|add:" · "|add:term.name title=question.title description="Target: "|add:question.get_target_audience_display|add:" · "|add:term.name %}
+    <a href="{% url 'cohort_term_detail' cohort.pk term.pk %}" class="button button--secondary">
+        <i class="fi fi-rr-arrow-left" aria-hidden="true"></i> Back to {{ term.name }}
+    </a>
+    {% if can_manage %}
+        <a href="{% url 'cohort_term_question_edit' cohort.pk term.pk question.pk %}" data-form-drawer class="button button--secondary">
+            <i class="fi fi-rr-pencil" aria-hidden="true"></i> Edit question
+        </a>
+    {% endif %}
+    {% if can_delete %}
+        <form method="post" action="{% url 'cohort_term_question_delete' cohort.pk term.pk question.pk %}" data-confirm="Are you sure you want to delete this question and all participant answers?">
+            {% csrf_token %}
+            <button type="submit" class="u-color-danger button button--secondary">
+                <i class="fi fi-rr-trash" aria-hidden="true"></i> Delete question
+            </button>
+        </form>
+    {% endif %}
+{% endpage_header %}
+{% endwith %}
+
+{# Question Prompt Card #}
+<div class="u-panel u-mb-space u-p-1-5 card">
+    <div class="u-row-between u-wrap u-gap-0-75 u-mb-1">
+        <div class="u-row-center u-gap-0-5 u-wrap">
+            <span class="role-chip">{{ question.get_target_audience_display }}</span>
+            {% if question.is_required %}
+                <span class="u-bg-danger-soft u-color-danger role-chip">Required</span>
+            {% else %}
+                <span class="role-chip">Optional</span>
+            {% endif %}
+            {% if question.due_date %}
+                <span class="u-bg-blue-soft u-color-blue role-chip">
+                    <i class="fi fi-rr-calendar" aria-hidden="true"></i> Due: {{ question.due_date|date:"d M Y" }}
+                </span>
+            {% endif %}
+            {% status_badge question.is_active %}
+        </div>
+        <div class="u-text-0-85 u-color-muted">
+            Accepts: <strong>{{ question.allowed_types_display }}</strong>
+        </div>
+    </div>
+    
+    <div class="u-text-1-05 u-weight-500 u-line-height-1-6 u-color-ink u-white-space-pre-line u-mb-0-5">
+        {{ question.prompt }}
+    </div>
+
+    {% if question.help_text %}
+        <div class="u-mt-0-75 u-p-0-75-1 u-bg-background u-border-radius-6px u-text-0-9 u-color-muted">
+            <i class="fi fi-rr-info" aria-hidden="true"></i> {{ question.help_text }}
+        </div>
+    {% endif %}
+</div>
+
+{% if can_submit %}
+{# Participant Answer Section #}
+<section class="section-block">
+    <div class="section-heading">
+        <div>
+            <p class="eyebrow">Your Response</p>
+            <h2>My Answer</h2>
+        </div>
+    </div>
+
+    {% if my_response %}
+        <div class="u-mb-1-5 u-p-1-5 u-panel card">
+            <div class="u-row-between u-wrap u-gap-0-75 u-mb-1-25">
+                <span class="status-badge status-badge--active">{{ my_response.get_status_display }}</span>
+                <small class="cell-note">Submitted on {{ my_response.submitted_at|date:"d M Y, H:i" }}</small>
+            </div>
+
+            {% if my_response.feedback %}
+                <div class="u-mb-1-25 u-p-1-1-25 u-border-left-4px-solid-blue u-bg-blue-soft u-border-radius-4px">
+                    <strong class="u-block u-text-0-9 u-color-blue u-mb-0-25">
+                        <i class="fi fi-rr-comment" aria-hidden="true"></i> Reviewer Feedback
+                        {% if my_response.reviewed_by %}by {{ my_response.reviewed_by.get_full_name|default:my_response.reviewed_by.username }}{% endif %}:
+                    </strong>
+                    <p class="u-m-0 u-text-0-95 u-color-ink">{{ my_response.feedback }}</p>
+                </div>
+            {% endif %}
+
+            <div class="u-stack u-gap-1">
+                {% if my_response.text_response %}
+                    <div>
+                        <strong class="u-block u-text-0-85 u-color-muted u-text-transform-uppercase u-mb-0-25">Written Answer</strong>
+                        <div class="u-p-1 u-bg-background u-border-radius-6px u-white-space-pre-line u-text-0-95">
+                            {{ my_response.text_response }}
+                        </div>
+                    </div>
+                {% endif %}
+
+                {% if my_response.file_submission %}
+                    <div>
+                        <strong class="u-block u-text-0-85 u-color-muted u-text-transform-uppercase u-mb-0-25">File Attachment</strong>
+                        <a href="{{ my_response.file_submission.url }}" target="_blank" rel="noopener noreferrer" class="button button--secondary button--sm">
+                            <i class="fi fi-rr-download" aria-hidden="true"></i> Download File
+                        </a>
+                    </div>
+                {% endif %}
+
+                {% if my_response.image_submission %}
+                    <div>
+                        <strong class="u-block u-text-0-85 u-color-muted u-text-transform-uppercase u-mb-0-25">Image</strong>
+                        <div class="u-max-width-400px u-border-radius-6px u-overflow-hidden u-border-1px-solid-line">
+                            <img src="{{ my_response.image_submission.url }}" alt="Answer image" class="u-width-100 u-height-auto u-block">
+                        </div>
+                    </div>
+                {% endif %}
+
+                {% if my_response.url_submission %}
+                    <div>
+                        <strong class="u-block u-text-0-85 u-color-muted u-text-transform-uppercase u-mb-0-25">Link / URL</strong>
+                        <a href="{{ my_response.url_submission }}" target="_blank" rel="noopener noreferrer" class="u-color-blue u-text-decoration-underline u-word-break-break-all">
+                            {{ my_response.url_submission }} <i class="u-text-0-8 fi fi-rr-arrow-up-right-from-square" aria-hidden="true"></i>
+                        </a>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+
+    {% endif %}
+    {% if my_response %}
+        {% include "components/forms/inline_drawer.html" with title="Update or edit your answer" form=response_form csrf_token=csrf_token only %}
+    {% else %}
+        {% include "components/forms/inline_drawer.html" with title="Submit answer" form=response_form csrf_token=csrf_token only %}
+    {% endif %}
+</section>
+{% endif %}
+
+{# Manager / Reviewer Responses Section #}
+{% if can_manage %}
+<section class="u-mt-2-5 section-block">
+    <div class="section-heading">
+        <div>
+            <p class="eyebrow">Review Answers</p>
+            <h2>Cohort Participant Answers ({{ responses|length }})</h2>
+        </div>
+    </div>
+
+    {% if responses %}
+        <div class="u-stack u-gap-1-25">
+            {% for resp in responses %}
+                <div class="u-p-1-25-1-5 u-panel card">
+                    <div class="u-row-between u-wrap u-gap-0-75 u-mb-1">
+                        <div>
+                            <strong class="u-text-1-05">{{ resp.user.get_full_name|default:resp.user.username }}</strong>
+                            <small class="u-block cell-note">{{ resp.user.email }} · Submitted: {{ resp.submitted_at|date:"d M Y, H:i" }}</small>
+                        </div>
+                        <span class="status-badge status-badge--active">{{ resp.get_status_display }}</span>
+                    </div>
+
+                    {# Answer content items #}
+                    <div class="u-stack u-gap-0-75 u-mb-1-25 u-p-1 u-bg-background u-border-radius-6px">
+                        {% if resp.text_response %}
+                            <div>
+                                <small class="u-block u-weight-600 u-color-muted u-mb-0-25">Answer:</small>
+                                <p class="u-m-0 u-text-0-95 u-line-height-1-5 u-white-space-pre-line">{{ resp.text_response }}</p>
+                            </div>
+                        {% endif %}
+
+                        <div class="u-row-center u-gap-1 u-wrap">
+                            {% if resp.file_submission %}
+                                <a href="{{ resp.file_submission.url }}" target="_blank" rel="noopener noreferrer" class="button button--secondary button--sm">
+                                    <i class="fi fi-rr-download" aria-hidden="true"></i> Download Attached File
+                                </a>
+                            {% endif %}
+
+                            {% if resp.image_submission %}
+                                <a href="{{ resp.image_submission.url }}" target="_blank" rel="noopener noreferrer" class="button button--secondary button--sm">
+                                    <i class="fi fi-rr-picture" aria-hidden="true"></i> View Image
+                                </a>
+                            {% endif %}
+
+                            {% if resp.url_submission %}
+                                <a href="{{ resp.url_submission }}" target="_blank" rel="noopener noreferrer" class="button button--secondary button--sm">
+                                    <i class="fi fi-rr-arrow-up-right-from-square" aria-hidden="true"></i> Open URL
+                                </a>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    {% if resp.feedback %}
+                        <div class="u-mb-1 u-text-0-9 u-color-muted">
+                            <strong>Feedback:</strong> {{ resp.feedback }}
+                            {% if resp.reviewed_by %}<span class="cell-note">(by {{ resp.reviewed_by.get_full_name|default:resp.reviewed_by.username }})</span>{% endif %}
+                        </div>
+                    {% endif %}
+
+                    {# Review Form #}
+                    <details data-inline-drawer data-title="Review work by {{ resp.user.get_full_name|default:resp.user.username }}">
+                        <summary class="button button--secondary button--sm">
+                            <i class="fi fi-rr-edit" aria-hidden="true"></i> Provide feedback / review
+                        </summary>
+                        <form method="post" action="{% url 'question_response_review' cohort.pk term.pk question.pk resp.pk %}" class="form-card form-card--wide admin-form">
+                            {% csrf_token %}
+                            <div class="form-grid">
+                                <div class="form-field">
+                                    <label class="form-label" for="id_q_status_{{ resp.pk }}">Status</label>
+                                    <select name="status" id="id_q_status_{{ resp.pk }}" class="form-control">
+                                        <option value="submitted" {% if resp.status == 'submitted' %}selected{% endif %}>Submitted</option>
+                                        <option value="reviewed" {% if resp.status == 'reviewed' %}selected{% endif %}>Reviewed</option>
+                                        <option value="approved" {% if resp.status == 'approved' %}selected{% endif %}>Approved</option>
+                                    </select>
+                                </div>
+                                <div class="form-field form-field--full">
+                                    <label class="form-label" for="id_q_feedback_{{ resp.pk }}">Feedback &amp; Remarks</label>
+                                    <textarea name="feedback" id="id_q_feedback_{{ resp.pk }}" rows="2" class="form-control" placeholder="Constructive remarks or guidance...">{{ resp.feedback }}</textarea>
+                                </div>
+                            </div>
+                            <div class="u-mt-0-75 form-actions">
+                                <button type="submit" class="button button--primary button--sm">
+                                    <i class="fi fi-rr-disk" aria-hidden="true"></i> Save Feedback
+                                </button>
+                            </div>
+                        </form>
+                    </details>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="form-card">
+            <p class="muted">No answers submitted for this question yet.</p>
+        </div>
+    {% endif %}
+</section>
+{% endif %}
+
+{% endblock %}

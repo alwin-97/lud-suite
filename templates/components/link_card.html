@@ -1,0 +1,9 @@
+<a href="{{ href }}" class="{% if variant == 'configuration' %}configuration-card{% else %}action-card{% endif %}">
+    <span class="action-icon"><i class="fi fi-rr-{{ icon|default:'folder' }}" aria-hidden="true"></i></span>
+    <div>
+        <strong>{{ title }}</strong>
+        <p>{{ text }}</p>
+    </div>
+    {% if badge != None %}<span class="configuration-count">{{ badge }}</span>{% endif %}
+    <i class="fi fi-rr-forward" aria-hidden="true"></i>
+</a>

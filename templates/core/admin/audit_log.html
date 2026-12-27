@@ -1,0 +1,133 @@
+{% extends "layouts/admin.html" %}
+{% load ui static %}
+
+{% block title %}Audit Trail &amp; Logs{% endblock %}
+
+{% block page_content %}
+{% page_header eyebrow="Compliance &amp; Governance" title="Platform Audit Trail" description="Review chronological logs of allocations, reallocations, timeline planning, resources, and configuration changes." %}
+    <span class="u-text-0-9 u-p-0-4-0-8 role-chip">
+        <i class="fi fi-rr-time-past" aria-hidden="true"></i> {{ total_logs }} log entr{{ total_logs|pluralize:"y,ies" }}
+    </span>
+{% endpage_header %}
+
+{# Filter Bar #}
+<div class="u-panel u-mb-1-5 u-p-1-25 card">
+    <form method="get" class="u-flex u-wrap u-gap-0-8 u-items-flex-end">
+        {% if selected_user %}<input type="hidden" name="user" value="{{ selected_user }}">{% endif %}
+        <div class="u-flex-1 u-min-width-180px">
+            <label for="q" class="u-block u-text-0-85 u-weight-500 u-mb-0-3">Search description or user</label>
+            <input type="text" id="q" name="q" value="{{ search_query }}" placeholder="Filter by text..." class="u-width-100 form-control">
+        </div>
+
+        <div class="u-min-width-160px">
+            <label for="action" class="u-block u-text-0-85 u-weight-500 u-mb-0-3">Action</label>
+            <select id="action" name="action" class="u-width-100 form-control">
+                <option value="">All actions</option>
+                {% for code, label in actions %}
+                    <option value="{{ code }}" {% if selected_action == code %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="u-min-width-150px">
+            <label for="entity" class="u-block u-text-0-85 u-weight-500 u-mb-0-3">Entity</label>
+            <select id="entity" name="entity" class="u-width-100 form-control">
+                <option value="">All entities</option>
+                {% for entity in entity_types %}
+                    <option value="{{ entity }}" {% if selected_entity == entity %}selected{% endif %}>{{ entity }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="u-min-width-170px">
+            <label for="cohort" class="u-block u-text-0-85 u-weight-500 u-mb-0-3">Cohort</label>
+            <select id="cohort" name="cohort" class="u-width-100 form-control">
+                <option value="">All cohorts</option>
+                {% for c in cohorts %}
+                    <option value="{{ c.pk }}" {% if selected_cohort == c.pk|stringformat:"s" %}selected{% endif %}>{{ c.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="u-flex u-gap-0-5">
+            <button type="submit" class="button button--primary"><i class="fi fi-rr-filter" aria-hidden="true"></i> Filter</button>
+            {% if search_query or selected_action or selected_entity or selected_cohort %}
+                <a href="{% url 'audit_log' %}" class="button button--secondary"><i class="fi fi-rr-cross" aria-hidden="true"></i> Reset</a>
+            {% endif %}
+        </div>
+    </form>
+</div>
+
+{# Audit Table #}
+{% if history_entries %}
+    <div class="u-overflow-hidden u-panel card">
+        <table class="u-width-100 u-border-collapse u-text-0-88 table">
+            <thead>
+                <tr class="u-bg-neutral-soft u-border-bottom-2px-solid-line u-text-align-left">
+                    <th class="u-table-cell">Timestamp</th>
+                    <th class="u-table-cell">Action</th>
+                    <th class="u-table-cell">Target Entity</th>
+                    <th class="u-table-cell">Cohort</th>
+                    <th class="u-table-cell">Performed By</th>
+                    <th class="u-table-cell">Summary</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for entry in history_entries %}
+                    <tr class="u-border-bottom-1px-solid-line">
+                        <td class="u-table-cell u-white-space-nowrap u-color-muted">
+                            {{ entry.created_at|date:"d M Y, H:i" }}
+                        </td>
+                        <td class="u-table-cell u-white-space-nowrap">
+                            <span class="{{ entry.action_badge_class }}">{{ entry.get_action_display }}</span>
+                        </td>
+                        <td class="u-table-cell u-white-space-nowrap">
+                            <strong class="u-color-ink">{{ entry.entity_type }}</strong>
+                            <small class="u-block cell-note">{{ entry.entity_name|truncatechars:30 }}</small>
+                        </td>
+                        <td class="u-table-cell u-white-space-nowrap">
+                            {% if entry.cohort %}
+                                <a href="{% url 'cohort_manage' entry.cohort.pk %}" class="u-color-blue u-text-decoration-none">
+                                    {{ entry.cohort.name }}
+                                </a>
+                            {% else %}
+                                <span class="muted">—</span>
+                            {% endif %}
+                        </td>
+                        <td class="u-table-cell u-white-space-nowrap">
+                            <strong class="u-text-0-85">{{ entry.actor_name }}</strong>
+                        </td>
+                        <td class="u-table-cell u-color-ink">
+                            {{ entry.description }}
+                            {% if entry.details %}
+                                <details class="u-mt-0-25">
+                                    <summary class="u-text-0-75 u-color-blue u-cursor-pointer">View diff / metadata</summary>
+                                    <pre class="u-m-0-35-0-0-0 u-p-0-5 u-bg-neutral-soft u-border-radius-4px u-text-0-75 u-overflow-x-auto">{{ entry.details }}</pre>
+                                </details>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {# Pagination #}
+    {% if is_paginated %}
+        <div class="u-flex u-justify-center u-gap-0-5 u-mt-1-5">
+            {% if page_obj.has_previous %}
+                <a href="?page={{ page_obj.previous_page_number }}{% if selected_user %}&user={{ selected_user }}{% endif %}{% if selected_action %}&action={{ selected_action }}{% endif %}{% if selected_entity %}&entity={{ selected_entity }}{% endif %}{% if selected_cohort %}&cohort={{ selected_cohort }}{% endif %}{% if search_query %}&q={{ search_query }}{% endif %}" class="button button--secondary button--sm">Previous</a>
+            {% endif %}
+            <span class="u-text-0-85 role-chip">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+            {% if page_obj.has_next %}
+                <a href="?page={{ page_obj.next_page_number }}{% if selected_user %}&user={{ selected_user }}{% endif %}{% if selected_action %}&action={{ selected_action }}{% endif %}{% if selected_entity %}&entity={{ selected_entity }}{% endif %}{% if selected_cohort %}&cohort={{ selected_cohort }}{% endif %}{% if search_query %}&q={{ search_query }}{% endif %}" class="button button--secondary button--sm">Next</a>
+            {% endif %}
+        </div>
+    {% endif %}
+{% else %}
+    <div class="form-card">
+        <p class="muted">No audit trail records match the chosen filter criteria.</p>
+    </div>
+{% endif %}
+
+{% endblock %}
