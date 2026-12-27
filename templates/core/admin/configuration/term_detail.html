@@ -3,6 +3,10 @@
 
 {% block title %}{{ term.name }} · {{ cohort.name }}{% endblock %}
 
+{% block page_styles %}
+<link rel="stylesheet" href="{% static 'css/pages/term-detail.css' %}">
+{% endblock %}
+
 {% block page_content %}
 {% has_perm "terms" "update" cohort as can_update_term %}
 {% has_perm "terms" "delete" cohort as can_delete_term %}
@@ -10,14 +14,24 @@
 {% has_perm "resources" "delete" cohort as can_delete_resource %}
 {% has_perm "activities" "create" cohort as can_create_activity %}
 
-{% with program=cohort.chapter.location.program %}
-{% page_header eyebrow=program.name|add:" · "|add:cohort.name title=term.name description="Sequence "|add:term.sequence|stringformat:"s"|add:" · "|add:cohort.chapter.name|add:" ("|add:cohort.chapter.location.name|add:")" %}
-    <a href="{% url 'cohort_manage' cohort.pk %}" class="button button--secondary"><i class="fi fi-rr-arrow-left" aria-hidden="true"></i> Back to cohort</a>
+{% has_perm "activities" "update" cohort as can_update_activity %}
+{% has_perm "activities" "delete" cohort as can_delete_activity %}
+{% has_perm "activities" "read" cohort as can_read_activity %}
+{% with location=cohort.chapter.location %}
+{% page_header eyebrow=location.name|add:" · "|add:cohort.name title=term.name description=cohort.chapter.name|add:" · "|add:cohort.chapter.location.name %}
+    {% if user.is_dreams_admin or can_update_term %}
+        <a href="{% url 'cohort_manage' cohort.pk %}#terms" class="button button--secondary">Back to cohort</a>
+    {% else %}
+        <a href="{% url 'workspace_home' %}#cohort-{{ cohort.pk }}" class="button button--secondary">Back to workspace</a>
+    {% endif %}
+    {% if user.is_dreams_admin %}<a href="{% url 'term_settings' cohort.pk term.pk %}" class="button button--secondary">Term settings</a>{% endif %}
     {% if can_update_term %}
         <a href="{% url 'cohort_term_edit' cohort.pk term.pk %}" data-form-drawer class="button button--secondary"><i class="fi fi-rr-pencil" aria-hidden="true"></i> Edit term</a>
     {% endif %}
+    <a href="{% url 'tracker' cohort.pk %}?term={{ term.pk }}" class="button button--primary">Mentee tracker</a>
 {% endpage_header %}
 
+<div class="term-detail">
 <section class="stat-grid" aria-label="Term resource totals">
     {% include "components/stat_card.html" with value=resources|length label="Resources" only %}
     {% include "components/stat_card.html" with value=tasks|length label="Tasks" only %}
@@ -25,12 +39,12 @@
     {% include "components/stat_card.html" with value=activities|length label="Activities" only %}
 </section>
 
-<div class="u-panel u-mb-space u-p-1-25-1-5 card">
+<div class="u-panel term-overview">
     <div class="u-row-between u-wrap u-gap-0-75">
-        <div>
+        <div class="u-row-center u-wrap u-gap-0-75">
             {% status_badge term.is_active %}
             {% if term.start_date or term.end_date %}
-                <span class="u-ml-0-75 u-color-muted u-text-0-9">
+                <span class="u-color-muted u-text-0-9">
                     <i class="fi fi-rr-calendar" aria-hidden="true"></i>
                     Schedule: <strong>{{ term.start_date|date:"d M Y"|default:"TBD" }}</strong> to <strong>{{ term.end_date|date:"d M Y"|default:"TBD" }}</strong>
                 </span>
@@ -49,25 +63,29 @@
 </div>
 {% endwith %}
 
-{# Section: Add a Resource #}
-{% if can_create_resource %}
-<section class="section-block">
-    {% include "components/forms/inline_drawer.html" with title="Add resource to term" form=resource_form csrf_token=csrf_token only %}
-</section>
-{% endif %}
-
-{# Section: Documents #}
-{% if documents %}
 <section class="section-block">
     <div class="section-heading">
         <div>
-            <p class="eyebrow">Files</p>
-            <h2>Documents ({{ documents|length }})</h2>
+            <p class="eyebrow">Learning materials</p>
+            <h2>Resources ({{ resources|length }})</h2>
         </div>
+        {% if can_create_resource %}
+            {% include "components/forms/inline_drawer.html" with title="Add resource to term" compact=True form=resource_form csrf_token=csrf_token only %}
+        {% endif %}
     </div>
+    {% if not resources %}
+        <div class="term-empty u-panel">
+            <p class="muted">No resources attached to this term yet.</p>
+        </div>
+    {% endif %}
+
+{# Section: Documents #}
+{% if documents %}
+<section class="term-resource-group">
+    <h3>Documents ({{ documents|length }})</h3>
     <div class="u-stack u-gap-0-75 resources-list">
         {% for doc in documents %}
-            <div class="u-row-between u-p-1-1-25 u-panel card">
+            <div class="u-row-between u-wrap u-gap-0-75 u-p-1-1-25 u-panel card">
                 <div class="u-row-center u-gap-1">
                     <div class="u-row-center u-width-42px u-height-42px u-border-radius-8px u-bg-blue-soft u-color-blue u-justify-center u-text-1-25">
                         <i class="fi fi-rr-document" aria-hidden="true"></i>
@@ -81,7 +99,7 @@
                         </small>
                     </div>
                 </div>
-                <div class="u-row-center u-gap-0-75">
+                <div class="u-row-center u-wrap u-gap-0-75">
                     {% if doc.file %}
                         <a href="{{ doc.file.url }}" class="button button--secondary button--sm" download target="_blank" rel="noopener noreferrer">
                             <i class="fi fi-rr-download" aria-hidden="true"></i> Download
@@ -102,14 +120,9 @@
 
 {# Section: Images #}
 {% if images %}
-<section class="section-block">
-    <div class="section-heading">
-        <div>
-            <p class="eyebrow">Gallery</p>
-            <h2>Images ({{ images|length }})</h2>
-        </div>
-    </div>
-    <div class="u-grid u-grid-template-columns-fill-240 u-gap-1">
+<section class="term-resource-group">
+    <h3>Images ({{ images|length }})</h3>
+    <div class="u-grid term-image-grid u-gap-1">
         {% for img in images %}
             <div class="u-stack u-overflow-hidden u-panel card">
                 {% if img.file %}
@@ -145,16 +158,11 @@
 
 {# Section: Links / URLs #}
 {% if links %}
-<section class="section-block">
-    <div class="section-heading">
-        <div>
-            <p class="eyebrow">Web resources</p>
-            <h2>Links &amp; URLs ({{ links|length }})</h2>
-        </div>
-    </div>
+<section class="term-resource-group">
+    <h3>Links &amp; URLs ({{ links|length }})</h3>
     <div class="u-stack u-gap-0-75 resources-list">
         {% for link in links %}
-            <div class="u-row-between u-p-1-1-25 u-panel card">
+            <div class="u-row-between u-wrap u-gap-0-75 u-p-1-1-25 u-panel card">
                 <div class="u-row-center u-gap-1">
                     <div class="u-row-center u-width-42px u-height-42px u-border-radius-8px u-bg-green-soft u-color-green-dark u-justify-center u-text-1-25">
                         <i class="fi fi-rr-link-alt" aria-hidden="true"></i>
@@ -185,11 +193,7 @@
 </section>
 {% endif %}
 
-{% if not resources %}
-<div class="u-mt-1-5 form-card">
-    <p class="muted">No resources attached to this term yet.</p>
-</div>
-{% endif %}
+</section>
 
 {# Section: Tasks & Assignments #}
 <section class="section-block">
@@ -229,7 +233,7 @@
                             · {{ task.submissions.count }} submission{{ task.submissions.count|pluralize }}
                         </small>
                     </div>
-                    <div class="u-row-center u-gap-0-5">
+                    <div class="u-row-center u-wrap u-gap-0-5">
                         <a href="{% url 'cohort_term_task_detail' cohort.pk term.pk task.pk %}" class="button button--secondary button--sm">
                             <i class="fi fi-rr-eye" aria-hidden="true"></i> View &amp; Submissions
                         </a>
@@ -243,8 +247,8 @@
             {% endfor %}
         </div>
     {% else %}
-        <div class="form-card">
-            <p class="muted">No tasks created under {{ term.name }} yet. Click <strong>Create task</strong> to assign deliverables accepting files, images, text, or URLs.</p>
+        <div class="term-empty u-panel">
+            <p class="muted">No tasks created under {{ term.name }} yet.</p>
         </div>
     {% endif %}
 </section>
@@ -290,7 +294,7 @@
                             · {{ q.responses.count }} answer{{ q.responses.count|pluralize }}
                         </small>
                     </div>
-                    <div class="u-row-center u-gap-0-5">
+                    <div class="u-row-center u-wrap u-gap-0-5">
                         <a href="{% url 'cohort_term_question_detail' cohort.pk term.pk q.pk %}" class="button button--secondary button--sm">
                             <i class="fi fi-rr-eye" aria-hidden="true"></i> View &amp; Answers
                         </a>
@@ -304,8 +308,8 @@
             {% endfor %}
         </div>
     {% else %}
-        <div class="form-card">
-            <p class="muted">No questions created under {{ term.name }} yet. Click <strong>Create question</strong> to ask prompts accepting files, images, text, or links.</p>
+        <div class="term-empty u-panel">
+            <p class="muted">No questions created under {{ term.name }} yet.</p>
         </div>
     {% endif %}
 </section>
@@ -318,9 +322,11 @@
             <h2>Activities in {{ term.name }} ({{ activities|length }})</h2>
         </div>
         <div class="page-heading-actions">
+            {% if can_read_activity %}
             <a href="{% url 'cohort_timeline' cohort.pk %}" class="button button--secondary button--sm">
                 <i class="fi fi-rr-time-forward" aria-hidden="true"></i> Complete timeline
             </a>
+            {% endif %}
             {% if can_create_activity %}
                 <a href="{% url 'cohort_activity_create' cohort.pk %}?term={{ term.pk }}" data-form-drawer class="button button--primary button--sm">
                     <i class="fi fi-rr-plus" aria-hidden="true"></i> Plan activity
@@ -333,7 +339,7 @@
             {% for act in activities %}
                 <div class="u-row-between u-p-1-1-25 u-panel u-wrap u-gap-0-75 card">
                     <div>
-                        <div class="u-row-center u-gap-0-5 u-mb-0-25">
+                        <div class="u-row-center u-wrap u-gap-0-5 u-mb-0-25">
                             <span class="{{ act.status_badge_class }}">{{ act.get_status_display }}</span>
                             <span class="u-text-0-8 role-chip">{{ act.get_target_audience_display }}</span>
                             <strong>{{ act.title }}</strong>
@@ -345,21 +351,25 @@
                             </small>
                         {% endif %}
                     </div>
-                    <div class="u-row-center u-gap-0-5">
+                    <div class="u-row-center u-wrap u-gap-0-5">
+                        {% if can_update_activity %}
                         <a href="{% url 'cohort_activity_edit' cohort.pk act.pk %}" data-form-drawer class="button button--secondary button--sm">
                             <i class="fi fi-rr-pencil" aria-hidden="true"></i> Edit
                         </a>
+                        {% endif %}
+                        {% if can_delete_activity %}
                         <form method="post" action="{% url 'cohort_activity_delete' cohort.pk act.pk %}" data-confirm="Remove this activity?">
                             {% csrf_token %}
                             <button type="submit" class="text-button text-button--danger" title="Delete activity"><i class="fi fi-rr-trash" aria-hidden="true"></i></button>
                         </form>
+                        {% endif %}
                     </div>
                 </div>
             {% endfor %}
         </div>
     {% else %}
-        <div class="form-card">
-            <p class="muted">No activities have been planned for {{ term.name }} yet. Click <strong>Plan activity</strong> to schedule tasks or milestones.</p>
+        <div class="term-empty u-panel">
+            <p class="muted">No activities have been planned for {{ term.name }} yet.</p>
         </div>
     {% endif %}
 </section>
@@ -376,9 +386,9 @@
     {% if history %}
         <div class="u-stack u-gap-0-6">
             {% for item in history %}
-                <div class="u-p-0-8-1-1 u-border-1px-solid-line u-border-radius-6px u-bg-surface card">
+                <div class="u-panel u-p-1-1-25 card">
                     <div class="u-row-between u-wrap u-gap-0-5">
-                        <div class="u-row-center u-gap-0-5">
+                        <div class="u-row-center u-wrap u-gap-0-5">
                             <span class="{{ item.action_badge_class }}">{{ item.get_action_display }}</span>
                             <strong>{{ item.entity_type }}: {{ item.entity_name }}</strong>
                         </div>
@@ -390,11 +400,12 @@
             {% endfor %}
         </div>
     {% else %}
-        <div class="form-card">
+        <div class="term-empty u-panel">
             <p class="muted">No audit trail records found for this term.</p>
         </div>
     {% endif %}
 </section>
 {% endif %}
 
+</div>
 {% endblock %}

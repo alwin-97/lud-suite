@@ -6,17 +6,16 @@
 {% block body_class %}dashboard-page{% endblock %}
 
 {% block page_content %}
-{% page_header eyebrow="Admin dashboard" title=title description="Manage programs, people and activity across Let Us Dream." %}{% endpage_header %}
+{% page_header eyebrow="Admin dashboard" title=title description="Manage cohorts, people and activity across DREAMS." %}{% endpage_header %}
 
-<section class="stat-grid platform-totals" aria-label="Platform totals">
-    {% url 'program_list' as programs_url %}{% url 'location_list' as locations_url %}
+<section class="stat-grid platform-totals" aria-label="DREAMS totals">
+    {% url 'location_list' as locations_url %}
     {% url 'chapter_list' as chapters_url %}{% url 'cohort_list' as cohorts_url %}
     {% url 'platform_user_list' as users_url %}
-    {% include "components/stat_card.html" with icon="programs" value=program_count label="Active programs" href=programs_url only %}
     {% include "components/stat_card.html" with icon="location" value=location_count label="Active locations" href=locations_url only %}
     {% include "components/stat_card.html" with icon="chapters" value=chapter_count label="Active chapters" href=chapters_url only %}
     {% include "components/stat_card.html" with icon="users-alt" value=cohort_count label="Active cohorts" href=cohorts_url only %}
-    {% include "components/stat_card.html" with icon="activities" value=activity_count label="Planned activities" href=cohorts_url only %}
+    {% include "components/stat_card.html" with icon="activities" value=activity_count label="Activities" href=cohorts_url only %}
     {% include "components/stat_card.html" with icon="user" value=user_count label="Provisioned users" href=users_url only %}
 </section>
 
@@ -24,7 +23,7 @@
     {% include "components/section_heading.html" with eyebrow="Get started" title="Administration" only %}
     <div class="action-grid dashboard-actions">
         {% url 'configuration_home' as configuration_url %}{% url 'platform_user_list' as users_url %}{% url 'audit_log' as audit_url %}
-        {% include "components/link_card.html" with href=configuration_url icon="settings" title="Application configuration" text="Manage programs, locations, chapters and cohorts." only %}
+        {% include "components/link_card.html" with href=configuration_url icon="settings" title="Application configuration" text="Manage locations, chapters and cohorts." only %}
         {% include "components/link_card.html" with href=users_url icon="users" title="User access" text="Add people and assign cohort roles." only %}
         {% include "components/link_card.html" with href=audit_url icon="time-past" title="Audit trail & logs" text="Review membership changes and uploads." only %}
     </div>

@@ -7,7 +7,6 @@ from core.forms.configuration import (
     CohortMemberReallocateForm,
     LocationForm,
     MentorAssignmentForm,
-    ProgramForm,
     TermForm,
     TermResourceForm,
 )
@@ -31,7 +30,6 @@ __all__ = [
     "LocationForm",
     "MentorAssignmentForm",
     "PlatformUserForm",
-    "ProgramForm",
     "QuestionResponseForm",
     "QuestionResponseReviewForm",
     "StyledModelForm",

@@ -3,12 +3,16 @@
 
 {% block title %}Activity Timeline · {{ cohort.name }}{% endblock %}
 
+{% block page_styles %}
+<link rel="stylesheet" href="{% static 'css/pages/cohort-timeline.css' %}">
+{% endblock %}
+
 {% block page_content %}
 {% has_perm "activities" "create" cohort as can_create_activity %}
+{% has_perm "terms" "create" cohort as can_create_term %}
 {% has_perm "activities" "update" cohort as can_update_activity %}
 {% has_perm "activities" "delete" cohort as can_delete_activity %}
 
-{% with program=cohort.chapter.location.program %}
 {% page_header eyebrow="Curriculum &amp; Timeline Planning" title=cohort.name|add:" Activity Timeline" description="Schedule and track activities, milestones, and deliverables across all terms for "|add:cohort.name %}
     <a href="{% url 'cohort_manage' cohort.pk %}" class="button button--secondary"><i class="fi fi-rr-arrow-left" aria-hidden="true"></i> Back to cohort</a>
     {% if can_create_activity %}
@@ -16,35 +20,36 @@
     {% endif %}
 {% endpage_header %}
 
-<section class="stat-grid" aria-label="Timeline progress">
-    {% include "components/stat_card.html" with value=total_activities label="Total activities" only %}
-    {% include "components/stat_card.html" with value=completed_count label="Completed" only %}
-    {% include "components/stat_card.html" with value=in_progress_count label="In progress" only %}
-    {% include "components/stat_card.html" with value=planned_count label="Planned" only %}
-    {% include "components/stat_card.html" with value=delayed_count label="Delayed" only %}
-</section>
+<div class="timeline-overview">
+    <section class="stat-grid" aria-label="Timeline progress">
+        {% include "components/stat_card.html" with value=total_activities label="Total activities" only %}
+        {% include "components/stat_card.html" with value=completed_count label="Completed" only %}
+        {% include "components/stat_card.html" with value=in_progress_count label="In progress" only %}
+        {% include "components/stat_card.html" with value=planned_count label="Planned" only %}
+        {% include "components/stat_card.html" with value=delayed_count label="Delayed" only %}
+    </section>
 
-{# Progress Bar #}
-<div class="u-panel u-mb-2 u-p-1-25-1-5 card">
-    <div class="u-row-between u-mb-0-5">
-        <span class="u-weight-600 u-text-0-95">Overall Cohort Progress</span>
-        <strong class="u-color-green u-text-1-1">{{ progress_percent }}%</strong>
+    {# Progress Bar #}
+    <div class="u-panel timeline-progress-panel">
+        <div class="u-row-between u-mb-0-5">
+            <span class="u-weight-600 u-text-0-95">Overall Cohort Progress</span>
+            <strong class="u-color-green u-text-1-1">{{ progress_percent }}%</strong>
+        </div>
+        <progress class="timeline-progress" aria-label="Overall cohort progress" max="100" value="{{ progress_percent }}">{{ progress_percent }}%</progress>
     </div>
-    <progress class="timeline-progress" aria-label="Overall cohort progress" max="100" value="{{ progress_percent }}">{{ progress_percent }}%</progress>
 </div>
-{% endwith %}
 
 {# Timeline by Term #}
 <div class="timeline-container">
     {% for term in terms %}
-        <section class="u-mb-2-5 section-block timeline-term-block">
+        <section class="timeline-term-block">
             <div class="u-row-between u-wrap u-gap-1 u-pb-0-75 u-border-bottom-2px-solid-line section-heading">
-                <div>
+                <div class="timeline-term-heading">
                     <span class="u-weight-600 role-chip">Sequence {{ term.sequence }}</span>
-                    <h2 class="u-inline-block u-m-0-5-0-75 u-vertical-align-middle">{{ term.name }}</h2>
+                    <h2>{{ term.name }}</h2>
                     {% status_badge term.is_active %}
                     {% if term.start_date or term.end_date %}
-                        <small class="u-ml-0-5 cell-note">
+                        <small class="cell-note">
                             <i class="fi fi-rr-calendar" aria-hidden="true"></i>
                             {{ term.start_date|date:"d M Y"|default:"TBD" }} – {{ term.end_date|date:"d M Y"|default:"TBD" }}
                         </small>
@@ -63,15 +68,16 @@
             </div>
 
             {% if term.activities.all %}
-                <div class="u-stack u-gap-0-9 u-mt-1 timeline-activities-list">
+                <div class="u-stack u-gap-0-9 timeline-activities-list">
                     {% for activity in term.activities.all %}
                         <div class="status-edge status-edge--{{ activity.status }} u-panel u-p-1-1-1-4 u-border-left-4px-solid-status-edge card">
-                            <div class="u-flex u-items-flex-start u-justify-space-between u-wrap u-gap-0-75 u-mb-0-4">
+                            <div class="u-flex u-items-flex-start u-justify-space-between u-wrap u-gap-0-75">
                                 <div>
                                     <span class="{{ activity.status_badge_class }}">{{ activity.get_status_display }}</span>
                                     <span class="u-ml-0-4 role-chip"><i class="fi fi-rr-users" aria-hidden="true"></i> {{ activity.get_target_audience_display }}</span>
                                     <h3 class="u-m-0-4-0-0 u-text-1-05 u-weight-600">{{ activity.title }}</h3>
                                 </div>
+                                {% if can_update_activity or can_delete_activity %}
                                 <div class="u-row-center u-gap-0-5">
                                     {% if can_update_activity %}
                                         <a href="{% url 'cohort_activity_edit' cohort.pk activity.pk %}" data-form-drawer class="button button--secondary button--sm">
@@ -85,9 +91,10 @@
                                         </form>
                                     {% endif %}
                                 </div>
+                                {% endif %}
                             </div>
                             {% if activity.start_date or activity.end_date %}
-                                <p class="u-m-0-0-4-0 u-text-0-85 u-color-muted">
+                                <p class="u-m-0 u-text-0-85 u-color-muted">
                                     <i class="fi fi-rr-clock" aria-hidden="true"></i> Scheduled: <strong>{{ activity.start_date|date:"d M Y"|default:"TBD" }}</strong> to <strong>{{ activity.end_date|date:"d M Y"|default:"TBD" }}</strong>
                                 </p>
                             {% endif %}
@@ -98,14 +105,14 @@
                     {% endfor %}
                 </div>
             {% else %}
-                <div class="u-mt-1 form-card">
-                    <p class="muted">No activities planned for {{ term.name }} yet. Click <strong>Add activity</strong> to schedule milestones.</p>
+                <div class="timeline-empty u-panel">
+                    <p class="muted">No activities planned for {{ term.name }} yet.{% if can_create_activity %} Click <strong>Add activity</strong> to schedule milestones.{% endif %}</p>
                 </div>
             {% endif %}
         </section>
     {% empty %}
-        <div class="form-card">
-            <p class="muted">No terms exist for this cohort yet. <a href="{% url 'cohort_term_create' cohort.pk %}" data-form-drawer>Create terms</a> first to plan the cohort's activity timeline.</p>
+        <div class="timeline-empty u-panel">
+            <p class="muted">No terms are available for this cohort yet.{% if can_create_term %} <a href="{% url 'cohort_term_create' cohort.pk %}" data-form-drawer>Create terms</a> first to plan the cohort's activity timeline.{% endif %}</p>
         </div>
     {% endfor %}
 </div>

@@ -142,7 +142,7 @@
 }
 .password-toggle:hover { background: var(--hover); }
 .login-form .button { min-height: 48px; margin-top: 1rem; }
-.provider-notice, .message {
+.provider-notice {
     border-radius: var(--radius-small);
     margin-bottom: 0.75rem;
     padding: 0.8rem 1rem;
@@ -150,8 +150,6 @@
     color: var(--warning);
     font-size: 0.9rem;
 }
-.message--error { background: var(--danger-soft); color: var(--danger); }
-.message--success { background: var(--green-faint); color: var(--green-dark); }
 .login-page .site-footer {
     width: min(100%, 1080px);
     padding: 0 1rem;

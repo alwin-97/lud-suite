@@ -29,3 +29,16 @@
         }
     });
 })();
+
+const appPicker = document.querySelector('.app-picker');
+if (appPicker) {
+    document.addEventListener('click', event => {
+        if (!appPicker.contains(event.target)) appPicker.open = false;
+    }, true);
+    document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && appPicker.open) {
+            appPicker.open = false;
+            appPicker.querySelector('summary').focus();
+        }
+    });
+}

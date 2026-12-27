@@ -3,7 +3,7 @@ from functools import cached_property
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.db.models import Count, Q
+from django.db.models import Count, Prefetch, Q
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.views import View
@@ -17,7 +17,6 @@ from core.forms import (
     CohortMemberReallocateForm,
     LocationForm,
     MentorAssignmentForm,
-    ProgramForm,
     TermForm,
     TermResourceForm,
 )
@@ -29,7 +28,6 @@ from core.models import (
     CohortMembership,
     Location,
     MentorAssignment,
-    Program,
     RolePermission,
     Term,
     TermResource,
@@ -40,6 +38,8 @@ from core.permissions import (
     AdminRequiredMixin,
     RoleAccessRequiredMixin,
     has_role_permission,
+    visible_activities,
+    visible_terms,
     visible_work,
 )
 from core.views.mixins import (
@@ -53,7 +53,6 @@ class ConfigurationHomeView(AdminRequiredMixin, TemplateView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context.update(
-            program_count=Program.objects.count(),
             location_count=Location.objects.count(),
             chapter_count=Chapter.objects.count(),
             cohort_count=Cohort.objects.count(),
@@ -62,39 +61,10 @@ class ConfigurationHomeView(AdminRequiredMixin, TemplateView):
         return context
 
 
-# Programs ------------------------------------------------------------------
-
-class ProgramListView(AdminRequiredMixin, ListView):
-    queryset = Program.objects.annotate(
-        location_count=Count("locations", distinct=True),
-        cohort_count=Count("locations__chapters__cohorts", distinct=True),
-    )
-    template_name = "core/admin/configuration/program_list.html"
-    context_object_name = "programs"
-
-
-class ProgramCreateView(AdminCreateView):
-    model = Program
-    form_class = ProgramForm
-    list_url_name = "program_list"
-
-
-class ProgramUpdateView(AdminUpdateView):
-    model = Program
-    form_class = ProgramForm
-    list_url_name = "program_list"
-
-
-class ProgramDeleteView(AdminDeleteView):
-    model = Program
-    list_url_name = "program_list"
-    protected_message = "This program has locations. Deactivate it instead."
-
-
 # Locations -----------------------------------------------------------------
 
 class LocationListView(AdminRequiredMixin, ListView):
-    queryset = Location.objects.select_related("program").annotate(
+    queryset = Location.objects.all().annotate(
         chapter_count=Count("chapters")
     )
     template_name = "core/admin/configuration/location_list.html"
@@ -122,7 +92,7 @@ class LocationDeleteView(AdminDeleteView):
 # Chapters ------------------------------------------------------------------
 
 class ChapterListView(AdminRequiredMixin, ListView):
-    queryset = Chapter.objects.select_related("location", "location__program").annotate(
+    queryset = Chapter.objects.select_related("location").annotate(
         cohort_count=Count("cohorts")
     )
     template_name = "core/admin/configuration/chapter_list.html"
@@ -151,8 +121,9 @@ class ChapterDeleteView(AdminDeleteView):
 
 class CohortListView(AdminRequiredMixin, ListView):
     queryset = Cohort.objects.select_related(
-        "chapter", "chapter__location", "chapter__location__program"
+        "chapter", "chapter__location"
     ).annotate(
+        term_count=Count("terms", distinct=True),
         user_count=Count(
             "memberships__user",
             filter=Q(memberships__is_active=True),
@@ -184,7 +155,7 @@ class CohortManageView(RoleAccessRequiredMixin, DrawerResponseMixin, DetailView)
     """One cohort and its members: add a role, switch it on/off, or remove it."""
 
     queryset = Cohort.objects.select_related(
-        "chapter", "chapter__location", "chapter__location__program"
+        "chapter", "chapter__location"
     )
     pk_url_kwarg = "cohort_id"
     template_name = "core/admin/configuration/cohort_manage.html"
@@ -230,10 +201,7 @@ class CohortManageView(RoleAccessRequiredMixin, DrawerResponseMixin, DetailView)
             for code, label in CohortMembership.ROLE_CHOICES
         ]
         context["terms"] = list(
-            self.object.terms.prefetch_related("resources", "activities").order_by("sequence", "start_date")
-        )
-        context["activities"] = list(
-            self.object.activities.select_related("term").order_by("term__sequence", "sequence", "start_date")
+            visible_terms(self.request.user, self.object).annotate(resource_count=Count("resources"))
         )
         if has_role_permission(self.request.user, "audit_log", "read", self.object):
             context["history"] = list(
@@ -306,7 +274,7 @@ class CohortTermCreateView(RoleAccessRequiredMixin, DrawerFormMixin, CreateView)
 
     def dispatch(self, request, *args, **kwargs):
         self.cohort = get_object_or_404(
-            Cohort.objects.select_related("chapter", "chapter__location", "chapter__location__program"),
+            Cohort.objects.select_related("chapter", "chapter__location"),
             pk=kwargs["cohort_id"],
         )
         return super().dispatch(request, *args, **kwargs)
@@ -343,7 +311,7 @@ class CohortTermCreateView(RoleAccessRequiredMixin, DrawerFormMixin, CreateView)
         context = super().get_context_data(**kwargs)
         context.update(
             title=f"Add term to {self.cohort.name}",
-            eyebrow=f"{self.cohort.chapter.location.program.name} · {self.cohort.name}",
+            eyebrow=f"{self.cohort.name}",
             description="Create a term and attach documents, images, and external resource URLs.",
             submit_label="Create term",
             form_layout="grid",
@@ -362,7 +330,7 @@ class CohortTermUpdateView(RoleAccessRequiredMixin, DrawerFormMixin, UpdateView)
 
     def dispatch(self, request, *args, **kwargs):
         self.cohort = get_object_or_404(
-            Cohort.objects.select_related("chapter", "chapter__location", "chapter__location__program"),
+            Cohort.objects.select_related("chapter", "chapter__location"),
             pk=kwargs["cohort_id"],
         )
         return super().dispatch(request, *args, **kwargs)
@@ -423,15 +391,13 @@ class CohortTermDetailView(RoleAccessRequiredMixin, DrawerResponseMixin, DetailV
 
     def dispatch(self, request, *args, **kwargs):
         self.cohort = get_object_or_404(
-            Cohort.objects.select_related("chapter", "chapter__location", "chapter__location__program"),
+            Cohort.objects.select_related("chapter", "chapter__location"),
             pk=kwargs["cohort_id"],
         )
         return super().dispatch(request, *args, **kwargs)
 
     def get_queryset(self):
-        return Term.objects.filter(cohort=self.cohort).prefetch_related(
-            "resources", "activities"
-        )
+        return visible_terms(self.request.user, self.cohort).prefetch_related("resources")
 
     def post(self, request, *args, **kwargs):
         self.object = self.get_object()
@@ -472,7 +438,9 @@ class CohortTermDetailView(RoleAccessRequiredMixin, DrawerResponseMixin, DetailV
         context["documents"] = [r for r in resources if r.is_document]
         context["images"] = [r for r in resources if r.is_image]
         context["links"] = [r for r in resources if r.is_link]
-        context["activities"] = list(self.object.activities.all().order_by("sequence", "start_date"))
+        context["activities"] = visible_activities(self.request.user, self.cohort).filter(
+            term=self.object
+        ).order_by("sequence", "start_date")
         context["tasks"] = visible_work(
             self.request.user, self.cohort, self.object.tasks.all()
         ).order_by("sequence", "due_date")
@@ -510,6 +478,9 @@ class CohortTermDeleteView(RoleAccessRequiredMixin, DeleteView):
         return Term.objects.filter(cohort=self.cohort)
 
     def form_valid(self, form):
+        if self.object.evaluations.exists():
+            messages.error(self.request, "This term has evaluations. Deactivate it to keep its history.")
+            return redirect("cohort_manage", cohort_id=self.cohort.pk)
         term_name = self.object.name
         log_change(
             actor=self.request.user,
@@ -735,22 +706,16 @@ class CohortTimelineView(RoleAccessRequiredMixin, DetailView):
 
     def get_queryset(self):
         return Cohort.objects.select_related(
-            "chapter", "chapter__location", "chapter__location__program"
-        ).prefetch_related(
-            "terms",
-            "activities__term",
+            "chapter", "chapter__location"
         )
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        terms = list(
-            self.object.terms.prefetch_related("activities").order_by("sequence", "start_date")
-        )
-        activities = list(
-            self.object.activities.select_related("term").order_by(
-                "term__sequence", "sequence", "start_date"
-            )
-        )
+        activity_queryset = visible_activities(self.request.user, self.object).order_by("sequence", "start_date")
+        terms = list(visible_terms(self.request.user, self.object).prefetch_related(
+            Prefetch("activities", queryset=activity_queryset), "resources",
+        ))
+        activities = [activity for term in terms for activity in term.activities.all()]
         total = len(activities)
         completed = sum(1 for a in activities if a.status == CohortActivity.Status.COMPLETED)
         in_progress = sum(1 for a in activities if a.status == CohortActivity.Status.IN_PROGRESS)
@@ -781,7 +746,7 @@ class CohortActivityCreateView(RoleAccessRequiredMixin, DrawerFormMixin, CreateV
 
     def dispatch(self, request, *args, **kwargs):
         self.cohort = get_object_or_404(
-            Cohort.objects.select_related("chapter", "chapter__location", "chapter__location__program"),
+            Cohort.objects.select_related("chapter", "chapter__location"),
             pk=kwargs["cohort_id"],
         )
         return super().dispatch(request, *args, **kwargs)
@@ -949,7 +914,7 @@ class AuditTrailReviewView(RoleAccessRequiredMixin, ListView):
         ).order_by("-created_at")
 
         # Non-platform admins only view logs for cohorts they actively belong to
-        if not getattr(self.request.user, "is_platform_admin", False):
+        if not getattr(self.request.user, "is_dreams_admin", False):
             qs = qs.filter(cohort_id__in=self.audit_cohort_ids)
 
         action = self.request.GET.get("action", "").strip()
@@ -978,7 +943,7 @@ class AuditTrailReviewView(RoleAccessRequiredMixin, ListView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         cohort_filter = {}
-        if not getattr(self.request.user, "is_platform_admin", False):
+        if not getattr(self.request.user, "is_dreams_admin", False):
             cohort_filter["pk__in"] = self.audit_cohort_ids
 
         context.update(
@@ -989,7 +954,6 @@ class AuditTrailReviewView(RoleAccessRequiredMixin, ListView):
                 "Resource",
                 "Member",
                 "Activity",
-                "Program",
                 "Location",
                 "Chapter",
                 "User",
@@ -1016,7 +980,7 @@ class RolePermissionMatrixView(AdminRequiredMixin, TemplateView):
 
     RESOURCE_DESCRIPTIONS = {
         RolePermission.Resource.TERMS: "Create, view, update schedule, and delete terms within a cohort.",
-        RolePermission.Resource.RESOURCES: "View, upload and remove resources at assigned program, location, chapter, cohort and term levels. Members can read resources shared at their parent levels.",
+        RolePermission.Resource.RESOURCES: "View, upload and remove resources at assigned location, chapter, cohort and term levels. Members can read resources shared at their parent levels.",
         RolePermission.Resource.ACTIVITIES: "Schedule milestones, view timeline progress, update activity status, and remove activities.",
         RolePermission.Resource.MEMBERS: "Allocate members, change roles (Mentee, Mentor, Senior Member, Leader), transfer between cohorts, activate/deactivate.",
         RolePermission.Resource.COHORTS: "View and manage cohort profile, curriculum overview, and metadata.",

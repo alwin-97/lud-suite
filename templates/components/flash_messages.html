@@ -1,21 +1,14 @@
 {% if messages %}
-    {% if variant == "auth" %}
-        <div class="messages" aria-live="polite">
-            {% for message in messages %}
-                <div class="message message--{{ message.tags|default:'info' }}" data-flash-message>
-                    <span>{{ message }}</span>
-                    <button type="button" class="flash-dismiss" data-dismiss-message aria-label="Dismiss alert"><span aria-hidden="true">&times;</span></button>
-                </div>
-            {% endfor %}
-        </div>
-    {% else %}
-        <div class="flash-messages" aria-live="polite">
-            {% for message in messages %}
-                <div class="flash flash--{{ message.tags|default:'info' }}" data-flash-message>
-                    <span>{{ message }}</span>
-                    <button type="button" class="flash-dismiss" data-dismiss-message aria-label="Dismiss alert"><span aria-hidden="true">&times;</span></button>
-                </div>
-            {% endfor %}
-        </div>
-    {% endif %}
+    <div class="toast-stack" role="region" aria-label="Notifications">
+        {% for message in messages %}
+            <div class="notification-toast notification-toast--{{ message.level_tag|default:'info' }}" data-flash-message
+                 role="{% if message.level_tag == 'error' %}alert{% else %}status{% endif %}" aria-atomic="true">
+                <i aria-hidden="true" class="fi fi-rr-{% if message.level_tag == 'success' %}check-circle{% elif message.level_tag == 'error' %}cross-circle{% elif message.level_tag == 'warning' %}triangle-warning{% else %}info{% endif %}"></i>
+                <span>{{ message }}</span>
+                <button type="button" class="flash-dismiss" data-dismiss-message aria-label="Dismiss notification">
+                    <i class="fi fi-rr-cross" aria-hidden="true"></i>
+                </button>
+            </div>
+        {% endfor %}
+    </div>
 {% endif %}

@@ -9,25 +9,18 @@ from core.models import (
     CohortActivity,
     CohortMembership,
     CustomUser,
+    DefaultTerm,
     Location,
     MentorAssignment,
-    Program,
     Term,
     TermResource,
 )
 
 
-class ProgramForm(ResourceAttachmentsForm):
-    class Meta:
-        model = Program
-        fields = ("name", "description", "is_active")
-        widgets = {"description": forms.Textarea(attrs={"rows": 3})}
-
-
 class LocationForm(ResourceAttachmentsForm):
     class Meta:
         model = Location
-        fields = ("program", "name", "is_active")
+        fields = ("name", "is_active")
 
 
 class ChapterForm(ResourceAttachmentsForm):
@@ -37,7 +30,7 @@ class ChapterForm(ResourceAttachmentsForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["location"].queryset = Location.objects.select_related("program")
+        self.fields["location"].queryset = Location.objects.all()
 
 
 class CohortForm(ResourceAttachmentsForm):
@@ -53,14 +46,37 @@ class CohortForm(ResourceAttachmentsForm):
         }
         help_texts = {
             "description": "Optional short description of this cohort (up to 500 characters).",
-            "end_date": "Leave blank to use the program's cohort length from the start date.",
+            "end_date": "Leave blank to use the default cohort length from the start date.",
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["chapter"].queryset = Chapter.objects.select_related(
-            "location", "location__program"
-        )
+        self.fields["chapter"].queryset = Chapter.objects.select_related("location")
+        if not self.instance.pk:
+            defaults = DefaultTerm.objects.filter(is_active=True)
+            if defaults.exists():
+                self.fields["choose_defaults"] = forms.BooleanField(
+                    initial=True, required=False, widget=forms.HiddenInput,
+                )
+                self.fields["default_terms"] = forms.ModelMultipleChoiceField(
+                    queryset=defaults, initial=defaults, required=False, label="Default terms for this cohort",
+                    widget=forms.CheckboxSelectMultiple(attrs={"class": "grant-options"}),
+                    help_text="Copy the selected terms, topics and evaluation parameters. Clear all to start with a blank cohort.",
+                )
+                self.field_wrapper_classes["default_terms"] = "form-field--full"
+
+    def save(self, commit=True):
+        from core.services.cohort_defaults import apply_cohort_defaults
+
+        creating = not self.instance.pk
+        cohort = super().save(commit=commit)
+        if commit and creating:
+            selected = self.cleaned_data.get("default_terms")
+            if self.cleaned_data.get("choose_defaults") or selected:
+                apply_cohort_defaults(cohort, selected)
+            else:
+                apply_cohort_defaults(cohort)
+        return cohort
 
     def clean(self):
         cleaned = super().clean()
@@ -101,7 +117,7 @@ class MemberSelect(forms.Select):
                 in_cohort.append(role)
                 continue
             location = membership.cohort.chapter.location
-            key = f"{location.program.name} · {location.name}"
+            key = f"{location.name}"
             elsewhere.setdefault(key, [])
             if role not in elsewhere[key]:
                 elsewhere[key].append(role)
@@ -126,14 +142,14 @@ class CohortMemberForm(StyledModelForm):
             user=OuterRef("pk"), cohort__chapter__location=cohort.chapter.location
         )
         self.fields["user"].queryset = (
-            CustomUser.objects.filter(is_active=True, is_superuser=False)
+            CustomUser.objects.filter(applications__slug="dreams", is_active=True, is_superuser=False)
             .exclude(role=CustomUser.ADMIN)
             .annotate(linked=Exists(linked))
             .prefetch_related(
                 Prefetch(
                     "cohort_memberships",
                     queryset=CohortMembership.objects.select_related(
-                        "cohort__chapter__location__program"
+                        "cohort__chapter__location"
                     ),
                 )
             )
@@ -221,6 +237,7 @@ class TermForm(StyledModelForm):
     def __init__(self, *args, cohort=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.cohort = cohort
+        self.fields["is_active"].help_text = "Active terms appear in cohort members’ workspaces."
         if not self.instance.pk and cohort:
             next_seq = (
                 cohort.terms.order_by("-sequence").values_list("sequence", flat=True).first()
@@ -228,6 +245,12 @@ class TermForm(StyledModelForm):
             ) + 1
             self.initial.setdefault("sequence", next_seq)
             self.initial.setdefault("name", f"Term {next_seq}")
+
+    def clean_name(self):
+        name = self.cleaned_data["name"]
+        if self.cohort and self.cohort.terms.exclude(pk=self.instance.pk).filter(name=name).exists():
+            raise forms.ValidationError("This cohort already has a term with this name.")
+        return name
 
     def clean(self):
         cleaned = super().clean()
@@ -319,7 +342,7 @@ class CohortMemberReallocateForm(StyledModelForm):
 
     target_cohort = forms.ModelChoiceField(
         queryset=Cohort.objects.filter(is_active=True).select_related(
-            "chapter", "chapter__location", "chapter__location__program"
+            "chapter", "chapter__location"
         ),
         required=False,
         label="Reallocate to another cohort (optional)",

@@ -1,0 +1,191 @@
+.tracker { overflow-wrap: anywhere; }
+.tracker-row, .tracker-actions, .tracker-filters {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+}
+.tracker-row { justify-content: space-between; }
+.tracker-filters, .tracker-panel { padding: clamp(1rem, 2vw, 1.4rem); }
+.tracker-filters { align-items: end; }
+.tracker-filters label { flex: 1 1 14rem; min-width: 0; font-size: 0.875rem; }
+.tracker-filters select { margin-top: 0.4rem; }
+.tracker-filters a { padding-block: 0.75rem; }
+.tracker h3 { font-size: 1rem; margin: 0 0 0.35rem; }
+.tracker p, .tracker li { font-size: 0.9rem; line-height: 1.5; }
+.tracker summary, .rating-hint ~ details summary { cursor: pointer; font-weight: 600; }
+.tracker-details { margin-top: 1rem; border-top: 1px solid var(--line); padding-top: 0.875rem; }
+.tracker-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+    gap: 1rem;
+}
+.tracker-bar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    gap: 0.75rem;
+    align-items: center;
+    margin-block: 0.875rem;
+    font-size: 0.875rem;
+}
+.tracker-bar progress { width: 100%; accent-color: var(--green); }
+.tracker-record summary { line-height: 1.8; }
+.tracker-record .tracker-grid { background: var(--surface-low); border-radius: var(--radius-small); padding: 1rem; }
+.form-field:has([data-rating]) {
+    padding: 1rem;
+    background: var(--surface-low);
+    border-radius: var(--radius-small);
+    align-self: stretch;
+    align-content: start;
+}
+.rating-hint { color: var(--green-dark); font-weight: 600; }
+.rating-observations, .rating-hint ~ details ol { padding-left: 1.2rem; line-height: 1.5; }
+.rating-average { margin-right: auto; align-self: center; }
+
+.default-measure { flex:1 1 20rem; min-width:0; }
+
+.score-chooser { margin-bottom: .75rem; }
+.score-chooser summary { cursor: pointer; list-style: none; }
+.score-chooser summary::-webkit-details-marker { display: none; }
+.score-chooser[open] summary .fi { transform: rotate(180deg); }
+.score-chooser p { font-size: .85rem; }
+.score-chooser a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: .75rem;
+    border-radius: var(--radius-small);
+    color: var(--green-dark);
+    background: var(--green-faint);
+    margin-top: .375rem;
+    text-decoration: none;
+}
+.score-chooser a:hover { background: var(--green-soft); }
+.score-field { container-type: inline-size; min-width: 0; }
+.score-field > span:first-child { font-weight: 600; }
+.rating-scale { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: .5rem; }
+.rating-scale label {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    padding: .75rem .25rem;
+    gap: .3rem;
+    text-align: center;
+    border: 1px solid var(--line-strong);
+    background: var(--surface);
+    border-radius: var(--radius-small);
+    cursor: pointer;
+    font-size: .825rem;
+    line-height: 1.3;
+}
+.rating-scale input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.rating-scale strong { font-size: 1.125rem; }
+.rating-scale label:hover { border-color: var(--green); background: var(--green-faint); }
+.rating-scale label:has(:checked) { background: var(--green); color: white; border-color: var(--green); }
+.rating-scale label:focus-within { outline: 2px solid var(--green); outline-offset: 2px; }
+.rating-hint:not(:empty) { display: block; margin-top: .5rem; padding: .75rem; background: var(--green-faint); border-radius: var(--radius-small); }
+.mentor-observation { padding: .75rem 1rem; border-left: 3px solid var(--green); background: var(--green-faint); }
+@container (max-width: 480px) {
+    .rating-scale { grid-template-columns: 1fr; }
+    .rating-scale label { flex-direction: row; justify-content: start; padding: .65rem 1rem; gap: .75rem; }
+}
+
+.observation-link { display: block; margin-top: .45rem; }
+.tracker-filters + .section-heading { margin-top: 1rem; }
+.tracker-panel > .mentor-observation { margin-top: 1rem; }
+.tracker-panel > .mentor-observation p:last-child { margin-bottom: 0; }
+
+#cohorts-table :is(th,td) { padding-inline: .65rem; }
+#cohorts-table .table-actions { white-space: normal; min-width: 13rem; width: 25%; }
+#cohorts-table .table-actions > :is(a,form) { white-space: nowrap; margin: .3rem .65rem .3rem 0; }
+#cohorts-table .observation-link { width: max-content; }
+#cohorts-table td:nth-child(5) a { display: block; white-space: nowrap; margin-block: .35rem; }
+
+/* Mentee tracker */
+.tracker-home { container-type: inline-size; }
+.tracker-nav {
+    display: flex;
+    align-items: stretch;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 1rem;
+}
+.tracker-nav a {
+    display: grid;
+    place-items: center;
+    padding: .8rem 1.1rem;
+    border-bottom: 3px solid transparent;
+    color: var(--muted);
+    text-decoration: none;
+    font-weight: 600;
+    font-size: .925rem;
+    text-align: center;
+}
+.tracker-nav a[aria-current] { color: var(--green); border-color: currentColor; }
+.tracker-nav a:hover { background: var(--row-hover); }
+.tracker-home .tracker-filters {
+    background: var(--surface-low);
+    border-radius: var(--radius-medium);
+    padding: 1rem;
+}
+.tracker-home .tracker-filters label { flex-basis: 11rem; font-weight: 500; }
+.tracker-home .tracker-filters select { min-height: 42px; padding: .5rem; }
+.tracker-home .tracker-filters .button { min-height: 42px; }
+.tracker-home .tracker-filters a { padding: .7rem .25rem; }
+.tracker-score-menu { position: relative; }
+.tracker-score-menu summary { list-style: none; }
+.tracker-score-menu summary::-webkit-details-marker, .tracker-record summary::-webkit-details-marker { display: none; }
+.tracker-score-menu[open] .fi, .tracker-record[open] summary .fi { transform: rotate(180deg); }
+.tracker-score-menu > div {
+    position: absolute;
+    z-index: 1;
+    top: calc(100% + .5rem);
+    right: 0;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-medium);
+    box-shadow: var(--elevation-2);
+    min-width: 100%;
+    width: min(15rem, 47vw);
+    max-height: 40dvh;
+    overflow-y: auto;
+    padding: .5rem;
+    overflow-wrap: anywhere;
+}
+.tracker-score-menu :is(strong,a) { display: block; padding: .65rem .75rem; }
+.tracker-score-menu strong { color: var(--muted); font-size: .8rem; }
+.tracker-score-menu a { color: var(--green-dark); text-decoration: none; border-radius: var(--radius-small); }
+.tracker-score-menu a:hover { background: var(--green-faint); }
+.session-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem; margin-bottom: .875rem; }
+.session-heading h2 { margin: 0; font-size: 1.1rem; font-weight: 600; }
+.session-list { border: 1px solid var(--line); border-radius: var(--radius-medium); }
+.tracker-record + .tracker-record { border-top: 1px solid var(--line); }
+.tracker-record > summary {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) auto auto;
+    align-items: center;
+    gap: 1rem;
+    padding: 1rem 1.2rem;
+    list-style: none;
+    line-height: 1.4;
+    font-weight: 500;
+    border-radius: var(--radius-medium);
+}
+.tracker-record > summary:hover, .tracker-record[open] > summary { background: var(--row-hover); }
+.tracker-record summary small { display: block; color: var(--muted); margin-top: .2rem; font-weight: 400; }
+.tracker-record summary .fi { font-size: 1.35rem; color: var(--muted); }
+.session-score { font-size: .875rem; color: var(--green-dark); background: var(--green-faint); border-radius: 2rem; padding: .4rem .75rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.session-body { padding: 1rem 1.2rem; }
+.session-body .tracker-grid p { margin: 0; }
+@container (max-width: 580px) {
+    .tracker-nav a { padding: .7rem .35rem; font-size: .82rem; flex: 1; }
+    .tracker-record > summary { grid-template-columns: minmax(0,1fr) auto auto; gap: .5rem; padding: .875rem; font-size: .9rem; }
+    .session-topic { grid-row: 2; grid-column: 1 / -1; }
+    .session-score { padding: .25rem .5rem; font-size: .8rem; }
+    .session-body { padding: .75rem; }
+}
+@media (max-width: 900px) {
+    .tracker-score-menu > div { left: 0; right: auto; width: 100%; }
+    html:not(.page-context-minimized) .admin-content:has(> .tracker-home) > .page-context { position: relative; top: 0; margin-bottom: .5rem; }
+}

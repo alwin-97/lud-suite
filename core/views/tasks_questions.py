@@ -50,7 +50,7 @@ class CohortTermTaskCreateView(RoleAccessRequiredMixin, DrawerFormMixin, CreateV
 
     def dispatch(self, request, *args, **kwargs):
         self.cohort = get_object_or_404(
-            Cohort.objects.select_related("chapter", "chapter__location", "chapter__location__program"),
+            Cohort.objects.select_related("chapter", "chapter__location"),
             pk=kwargs["cohort_id"],
         )
         self.term = get_object_or_404(Term, pk=kwargs["term_id"], cohort=self.cohort)
@@ -108,7 +108,7 @@ class CohortTermTaskDetailView(RoleAccessRequiredMixin, DrawerResponseMixin, Det
 
     def dispatch(self, request, *args, **kwargs):
         self.cohort = get_object_or_404(
-            Cohort.objects.select_related("chapter", "chapter__location", "chapter__location__program"),
+            Cohort.objects.select_related("chapter", "chapter__location"),
             pk=kwargs["cohort_id"],
         )
         self.term = get_object_or_404(Term, pk=kwargs["term_id"], cohort=self.cohort)
@@ -146,7 +146,7 @@ class CohortTermTaskDetailView(RoleAccessRequiredMixin, DrawerResponseMixin, Det
 
         if can_manage:
             submissions_qs = task.submissions.select_related("user", "reviewed_by").order_by("-submitted_at")
-            if not user.is_platform_admin:
+            if not user.is_dreams_admin:
                 cohort_roles = set(
                     user.cohort_memberships.filter(cohort=self.cohort, is_active=True).values_list("role", flat=True)
                 )
@@ -225,7 +225,7 @@ class CohortTermTaskUpdateView(RoleAccessRequiredMixin, DrawerFormMixin, UpdateV
 
     def dispatch(self, request, *args, **kwargs):
         self.cohort = get_object_or_404(
-            Cohort.objects.select_related("chapter", "chapter__location", "chapter__location__program"),
+            Cohort.objects.select_related("chapter", "chapter__location"),
             pk=kwargs["cohort_id"],
         )
         self.term = get_object_or_404(Term, pk=kwargs["term_id"], cohort=self.cohort)
@@ -368,7 +368,7 @@ class CohortTermQuestionCreateView(RoleAccessRequiredMixin, DrawerFormMixin, Cre
 
     def dispatch(self, request, *args, **kwargs):
         self.cohort = get_object_or_404(
-            Cohort.objects.select_related("chapter", "chapter__location", "chapter__location__program"),
+            Cohort.objects.select_related("chapter", "chapter__location"),
             pk=kwargs["cohort_id"],
         )
         self.term = get_object_or_404(Term, pk=kwargs["term_id"], cohort=self.cohort)
@@ -431,7 +431,7 @@ class CohortTermQuestionDetailView(RoleAccessRequiredMixin, DrawerResponseMixin,
 
     def dispatch(self, request, *args, **kwargs):
         self.cohort = get_object_or_404(
-            Cohort.objects.select_related("chapter", "chapter__location", "chapter__location__program"),
+            Cohort.objects.select_related("chapter", "chapter__location"),
             pk=kwargs["cohort_id"],
         )
         self.term = get_object_or_404(Term, pk=kwargs["term_id"], cohort=self.cohort)
@@ -469,7 +469,7 @@ class CohortTermQuestionDetailView(RoleAccessRequiredMixin, DrawerResponseMixin,
 
         if can_manage:
             responses_qs = question.responses.select_related("user", "reviewed_by").order_by("-submitted_at")
-            if not user.is_platform_admin:
+            if not user.is_dreams_admin:
                 cohort_roles = set(
                     user.cohort_memberships.filter(cohort=self.cohort, is_active=True).values_list("role", flat=True)
                 )
@@ -548,7 +548,7 @@ class CohortTermQuestionUpdateView(RoleAccessRequiredMixin, DrawerFormMixin, Upd
 
     def dispatch(self, request, *args, **kwargs):
         self.cohort = get_object_or_404(
-            Cohort.objects.select_related("chapter", "chapter__location", "chapter__location__program"),
+            Cohort.objects.select_related("chapter", "chapter__location"),
             pk=kwargs["cohort_id"],
         )
         self.term = get_object_or_404(Term, pk=kwargs["term_id"], cohort=self.cohort)

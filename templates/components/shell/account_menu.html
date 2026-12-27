@@ -7,6 +7,7 @@
         {% with large=True %}{% partial avatar %}{% endwith %}
         <strong>{{ user.get_full_name|default:user.username }}</strong>
         <span class="muted">{{ user.email }}</span>
+        <a href="{% url 'profile' %}" class="button button--secondary">My profile</a>
         <form method="post" action="{% url 'logout' %}">
             {% csrf_token %}
             <button type="submit" class="button button--secondary">

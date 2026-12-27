@@ -38,13 +38,14 @@ class NavItem:
 
 
 ADMIN_NAV = (
+    NavItem("Application launcher", "launcher", icon="apps"),
     NavItem("Dashboard", "admin_dashboard", icon="apps"),
     NavItem(
-        "Configuration",
+        "DREAMS",
         "configuration_home",
         icon="settings-sliders",
         children=(
-            NavItem("Programs", "program_list", match_prefix="program_"),
+            NavItem("Settings", "dreams_settings"),
             NavItem("Locations", "location_list", match_prefix="location_"),
             NavItem("Chapters", "chapter_list", match_prefix="chapter_"),
             NavItem("Cohorts", "cohort_list", match_prefix="cohort_"),
@@ -70,7 +71,7 @@ def member_nav(user):
         cohorts[cid] = name
         roles.add(role)
 
-    items = [NavItem("Dashboard", "workspace_home", icon="apps")]
+    items = [NavItem("Application launcher", "launcher", icon="apps"), NavItem("Dashboard", "workspace_home", icon="apps")]
     if cohorts:
         items.append(NavItem(
             "My cohorts", "workspace_home", icon="book-alt", fragment="cohorts",

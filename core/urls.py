@@ -1,9 +1,9 @@
-from django.urls import include, path
+from django.urls import include, path, re_path
 
-from core.views import auth, configuration, dashboard, reports, tasks_questions, users, workspace
+from core.views import cohort_defaults, portal, auth, configuration, dashboard, reports, tasks_questions, tracker, users, workspace
 from core.views.resource_details import ConfigurationDetailView
 from core.views import resources
-from core.models import Program, Location, Chapter, Cohort
+from core.models import Location, Chapter, Cohort
 
 
 def crud_urls(route, name, list_view, create_view, update_view, delete_view=None, pk_kwarg=None):
@@ -26,17 +26,41 @@ def crud_urls(route, name, list_view, create_view, update_view, delete_view=None
 
 
 configuration_patterns = [
+    path("settings/", cohort_defaults.settings_view, name="dreams_settings"),
+    path("settings/terms/new/", cohort_defaults.edit, name="default_term_create"),
+    path("settings/terms/<int:term_id>/edit/", cohort_defaults.edit, name="default_term_edit"),
+    path("settings/terms/<int:term_id>/remove/", cohort_defaults.remove, name="default_term_remove"),
+    path("settings/terms/<int:term_id>/parameters/new/", cohort_defaults.edit,
+         {"measure": True}, name="default_measure_create"),
+    path("settings/terms/<int:term_id>/parameters/<int:measure_id>/edit/", cohort_defaults.edit,
+         {"measure": True}, name="default_measure_edit"),
+    path("settings/terms/<int:term_id>/parameters/<int:measure_id>/remove/", cohort_defaults.remove,
+         name="default_measure_remove"),
+    path("cohorts/<int:cohort_id>/settings/", cohort_defaults.local_settings, name="cohort_settings"),
+    path("cohorts/<int:cohort_id>/terms/<int:term_id>/settings/", cohort_defaults.local_settings,
+         name="term_settings"),
+    path("cohorts/<int:cohort_id>/terms/<int:term_id>/defaults/", cohort_defaults.copy_defaults,
+         name="term_copy_defaults"),
+    path("cohorts/<int:cohort_id>/status/", tracker.cohort_status, name="cohort_status"),
+    path("cohorts/<int:cohort_id>/tracker/import/", tracker.tracker_form,
+         {"operation": "import"}, name="tracker_import"),
+    path("cohorts/<int:cohort_id>/observations/", tracker.tracker,
+         {"observations": True}, name="cohort_observations"),
+    path("cohorts/<int:cohort_id>/tracker/", tracker.tracker, name="tracker"),
+    path("cohorts/<int:cohort_id>/terms/<int:term_id>/measures/new/", tracker.tracker_form,
+         {"operation": "measure"}, name="measure_create"),
+    path("cohorts/<int:cohort_id>/terms/<int:term_id>/measures/<int:measure_id>/edit/", tracker.tracker_form,
+         {"operation": "measure"}, name="measure_edit"),
+    path("cohorts/<int:cohort_id>/terms/<int:term_id>/measures/import/", tracker.tracker_form,
+         {"operation": "import"}, name="measure_import"),
+    path("cohorts/<int:cohort_id>/terms/<int:term_id>/evaluate/", tracker.tracker_form,
+         {"operation": "evaluate"}, name="evaluation_create"),
     *[
         path(f"{route}/<int:pk>/", ConfigurationDetailView.as_view(model=model, resource_name=name), name=f"{name}_detail")
-        for route, name, model in (("programs", "program", Program), ("locations", "location", Location),
+        for route, name, model in (("locations", "location", Location),
                                    ("chapters", "chapter", Chapter), ("cohorts", "cohort", Cohort))
     ],
     path("", configuration.ConfigurationHomeView.as_view(), name="configuration_home"),
-    *crud_urls(
-        "programs/", "program",
-        configuration.ProgramListView, configuration.ProgramCreateView,
-        configuration.ProgramUpdateView, configuration.ProgramDeleteView,
-    ),
     *crud_urls(
         "locations/", "location",
         configuration.LocationListView, configuration.LocationCreateView,
@@ -189,21 +213,31 @@ user_patterns = crud_urls(
 )
 
 urlpatterns = [
-    path("resources/", resources.resource_library, name="resource_library"),
-    path("resources/files/<int:resource_id>/", resources.resource_file, name="resource_file"),
-    path("resources/files/<int:resource_id>/remove/", resources.resource_remove, name="resource_remove"),
-    path("resources/<str:scope_type>/<int:scope_id>/", resources.resource_library, name="scope_resources"),
+    path("home/profile/", portal.profile, name="profile"),
+    path("home/", portal.launcher, name="launcher"),
+    path("dreams/", portal.dreams, name="dreams"),
+    path("platform/users/", portal.directory, name="central_users"),
+    path("platform/users/new/", portal.edit, name="central_create"),
+    path("platform/users/<int:pk>/edit/", portal.edit, name="central_edit"),
+    path("platform/applications/", portal.directory, {"applications": True}, name="applications"),
+    path("platform/applications/new/", portal.edit, {"applications": True}, name="app_create"),
+    path("platform/applications/<int:pk>/edit/", portal.edit, {"applications": True}, name="app_edit"),
+    re_path(r"^(?P<old>admin/(?:configuration|users|audit-log)/.*|(?:workspace|dashboard|resources)/.*)$", portal.legacy),
+    path("dreams/resources/", resources.resource_library, name="resource_library"),
+    path("dreams/resources/files/<int:resource_id>/", resources.resource_file, name="resource_file"),
+    path("dreams/resources/files/<int:resource_id>/remove/", resources.resource_remove, name="resource_remove"),
+    path("dreams/resources/<str:scope_type>/<int:scope_id>/", resources.resource_library, name="scope_resources"),
     path("", auth.login_view, name="login"),
-    path("dashboard/", dashboard.AdminDashboardView.as_view(), name="admin_dashboard"),
-    path("workspace/", workspace.workspace_home_view, name="workspace_home"),
+    path("dreams/dashboard/", dashboard.AdminDashboardView.as_view(), name="admin_dashboard"),
+    path("dreams/workspace/", workspace.workspace_home_view, name="workspace_home"),
     path("role-redirect/", auth.role_redirect_view, name="role-redirect"),
     path("logout/", auth.logout_view, name="logout"),
-    path("admin/configuration/", include(configuration_patterns)),
-    path("admin/users/", include(user_patterns)),
-    path("admin/users/<int:user_id>/activity-report/", reports.UserActivityReportDetailView.as_view(), name="user_activity_report"),
-    path("admin/users/<int:user_id>/activity-report/new/", reports.UserActivityReportCreateView.as_view(), name="user_activity_report_create"),
-    path("admin/users/<int:user_id>/activity-report/<int:report_id>/edit/", reports.UserActivityReportUpdateView.as_view(), name="user_activity_report_edit"),
-    path("admin/users/<int:user_id>/activity-report/<int:report_id>/delete/", reports.UserActivityReportDeleteView.as_view(), name="user_activity_report_delete"),
-    path("admin/users/<int:user_id>/activity-report/<int:report_id>/review/", reports.UserActivityReportReviewView.as_view(), name="user_activity_report_review"),
-    path("admin/audit-log/", configuration.AuditTrailReviewView.as_view(), name="audit_log"),
+    path("dreams/configuration/", include(configuration_patterns)),
+    path("dreams/users/", include(user_patterns)),
+    path("dreams/users/<int:user_id>/activity-report/", reports.UserActivityReportDetailView.as_view(), name="user_activity_report"),
+    path("dreams/users/<int:user_id>/activity-report/new/", reports.UserActivityReportCreateView.as_view(), name="user_activity_report_create"),
+    path("dreams/users/<int:user_id>/activity-report/<int:report_id>/edit/", reports.UserActivityReportUpdateView.as_view(), name="user_activity_report_edit"),
+    path("dreams/users/<int:user_id>/activity-report/<int:report_id>/delete/", reports.UserActivityReportDeleteView.as_view(), name="user_activity_report_delete"),
+    path("dreams/users/<int:user_id>/activity-report/<int:report_id>/review/", reports.UserActivityReportReviewView.as_view(), name="user_activity_report_review"),
+    path("dreams/audit-log/", configuration.AuditTrailReviewView.as_view(), name="audit_log"),
 ]

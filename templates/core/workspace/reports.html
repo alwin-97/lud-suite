@@ -1,52 +1,46 @@
-<div id="reports" class="section-block workspace-reports">
-    <div class="u-row-between u-wrap u-gap-1 u-mb-1">
+<section id="reports" class="section-block workspace-reports" aria-labelledby="reports-title">
+    <div class="section-heading">
         <div>
-            <h2 class="u-text-1-15 u-weight-600 u-m-0 u-color-ink">
-                <i class="fi fi-rr-document-signed" aria-hidden="true"></i> My Activity Reports
-            </h2>
-            <small class="muted">Track deliverables, log hours, and record milestone progress across terms.</small>
+            <p class="eyebrow">Progress</p>
+            <h2 id="reports-title">My Activity Reports</h2>
+            <p class="cell-note">Track deliverables, log hours, and record milestone progress across terms.</p>
         </div>
-        <div class="u-flex u-gap-0-5">
+        <div class="report-actions">
             <a href="{% url 'user_activity_report' user.pk %}" class="button button--secondary button--sm">
                 <i class="fi fi-rr-eye" aria-hidden="true"></i> View all reports
             </a>
             {% if can_create_reports %}
-            <a href="{% url 'user_activity_report_create' user.pk %}" data-form-drawer class="button button--primary button--sm">
-                <i class="fi fi-rr-plus" aria-hidden="true"></i> Prepare Activity Report
-            </a>
+                <a href="{% url 'user_activity_report_create' user.pk %}" data-form-drawer class="button button--primary button--sm">
+                    <i class="fi fi-rr-plus" aria-hidden="true"></i> Prepare Activity Report
+                </a>
             {% endif %}
         </div>
     </div>
 
-    {% if reports %}
-        <div class="u-stack u-gap-0-75">
-            {% for rep in reports %}
-                <div class="status-edge status-edge--{{ rep.status }} u-panel u-row-between u-p-1-1-25 u-border-left-3px-solid-status-edge u-wrap u-gap-0-75">
-                    <div>
-                        <div class="u-row-center u-gap-0-5 u-mb-0-25">
-                            <span class="u-text-0-75 {{ rep.status_badge_class }}">{{ rep.get_status_display }}</span>
-                            <span class="u-text-0-75 role-chip">{{ rep.hours_spent }} hrs</span>
-                            <small class="muted">{{ rep.report_date|date:"d M Y" }}</small>
-                        </div>
-                        <strong class="u-text-0-95 u-block">{{ rep.title }}</strong>
-                        <small class="muted">{{ rep.cohort.name }}{% if rep.term %} · {{ rep.term.name }}{% endif %}</small>
+    <div class="u-stack u-gap-0-75">
+        {% for rep in reports %}
+            <article class="workspace-report status-edge status-edge--{{ rep.status }} u-panel u-border-left-3px-solid-status-edge">
+                <div class="report-summary">
+                    <div class="report-meta">
+                        <span class="{{ rep.status_badge_class }}">{{ rep.get_status_display }}</span>
+                        <span class="role-chip">{{ rep.hours_spent }} hrs</span>
+                        <time class="muted" datetime="{{ rep.report_date|date:'Y-m-d' }}">{{ rep.report_date|date:"d M Y" }}</time>
                     </div>
-                    <div class="u-row-center u-gap-0-5">
-                        <a href="{% url 'user_activity_report' user.pk %}" class="button button--secondary button--sm">
-                            View
-                        </a>
-                        {% if rep.status != 'approved' %}
-                            <a href="{% url 'user_activity_report_edit' user.pk rep.pk %}" data-form-drawer class="button button--secondary button--sm">
-                                Edit
-                            </a>
-                        {% endif %}
-                    </div>
+                    <h3>{{ rep.title }}</h3>
+                    <small class="muted">{{ rep.get_role_display }} · {{ rep.cohort.name }}{% if rep.term %} · {{ rep.term.name }}{% endif %}</small>
                 </div>
-            {% endfor %}
-        </div>
-    {% else %}
-        <p class="u-text-0-9 u-mt-0-5 muted">
-            You have not submitted any activity reports yet.
-        </p>
-    {% endif %}
-</div>
+                <div class="report-actions">
+                    <a href="{% url 'user_activity_report' user.pk %}?cohort={{ rep.cohort_id }}&amp;role={{ rep.role }}" class="button button--secondary button--sm">View</a>
+                    {% if rep.status != 'approved' %}
+                        <a href="{% url 'user_activity_report_edit' user.pk rep.pk %}" data-form-drawer class="button button--secondary button--sm">Edit</a>
+                    {% endif %}
+                </div>
+            </article>
+        {% empty %}
+            <div class="workspace-report-empty u-panel">
+                <i class="fi fi-rr-document-signed" aria-hidden="true"></i>
+                <p class="muted">You have not submitted any activity reports yet.</p>
+            </div>
+        {% endfor %}
+    </div>
+</section>

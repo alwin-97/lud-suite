@@ -9,11 +9,7 @@
 {% block body_class %}dashboard-page{% endblock %}
 
 {% block page_content %}
-{% page_header eyebrow="My workspace" title=title description="View your memberships, learning materials and shared resources." %}
-    <a href="{% url 'resource_library' %}" class="button button--primary" data-resource-drawer>
-        <i class="fi fi-rr-folder" aria-hidden="true"></i> Browse resources
-    </a>
-{% endpage_header %}
+{% page_header eyebrow="My workspace" title=title description="View your memberships, learning materials and shared resources." %}{% endpage_header %}
 
 {% if cohort_groups %}
 <section class="stat-grid workspace-stats" aria-label="Learning overview">
@@ -32,9 +28,11 @@
                 <header class="workspace-cohort-header">
                     <div>
                         <h3>{{ cohort.name }}</h3>
-                        <small class="muted">{{ cohort.chapter.location.program.name }} · {{ cohort.chapter.location.name }} · {{ cohort.chapter.name }}</small>
+                        <small class="muted">{{ cohort.chapter.location.name }} · {{ cohort.chapter.name }}</small>
                     </div>
                     <div class="role-list">
+                        <a class="button button--secondary button--sm" href="{% url 'tracker' cohort.pk %}">Mentee tracker</a>
+                        <a class="button button--secondary button--sm" href="{% url 'tracker' cohort.pk %}{% if group.is_mentee %}?mentee={{ user.pk }}{% endif %}#feedback">{% if group.is_mentee %}My scores &amp; feedback{% else %}Scores &amp; feedback{% endif %}</a>
                         {% for role in group.roles %}<span class="role-chip">{{ role }}</span>{% endfor %}
                     </div>
                 </header>

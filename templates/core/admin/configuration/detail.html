@@ -71,10 +71,19 @@
 
 {% if cohort %}
 <section id="curriculum" class="section-block">
-    <h2>Terms and activities</h2>
+    <div class="section-heading">
+        <h2>Terms and activities</h2>
+        <div class="page-heading-actions">
+            <a href="{% url 'cohort_manage' cohort.pk %}#terms" class="button button--secondary">Manage terms</a>
+            <a href="{% url 'cohort_term_create' cohort.pk %}" data-form-drawer class="button button--primary"><i class="fi fi-rr-plus" aria-hidden="true"></i> Add term</a>
+        </div>
+    </div>
     {% for term in terms %}
         <article class="detail-panel" id="term-{{ term.pk }}">
-            <h3><a href="{% url 'cohort_term_detail' cohort.pk term.pk %}">{{ term.sequence }} · {{ term.name }}</a></h3>
+            <div class="section-heading">
+                <h3><a href="{% url 'cohort_term_detail' cohort.pk term.pk %}">{{ term.sequence }} · {{ term.name }}</a></h3>
+                <a href="{% url 'cohort_term_edit' cohort.pk term.pk %}" data-form-drawer class="button button--secondary button--sm">Edit term</a>
+            </div>
             <p>{% status_badge term.is_active %} {{ term.start_date|date:"d M Y"|default:"Start date not set" }} – {{ term.end_date|date:"d M Y"|default:"End date not set" }}</p>
             {% if term.description %}<p class="detail-description">{{ term.description }}</p>{% endif %}
             <p>{{ term.resources.count }} resources · {{ term.tasks.count }} tasks · {{ term.questions.count }} questions</p>

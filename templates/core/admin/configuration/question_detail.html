@@ -4,7 +4,7 @@
 {% block title %}{{ question.title }} · {{ term.name }} · {{ cohort.name }}{% endblock %}
 
 {% block page_content %}
-{% with program=cohort.chapter.location.program %}
+{% with location=cohort.chapter.location %}
 {% page_header eyebrow=cohort.name|add:" · "|add:term.name title=question.title description="Target: "|add:question.get_target_audience_display|add:" · "|add:term.name %}
     <a href="{% url 'cohort_term_detail' cohort.pk term.pk %}" class="button button--secondary">
         <i class="fi fi-rr-arrow-left" aria-hidden="true"></i> Back to {{ term.name }}

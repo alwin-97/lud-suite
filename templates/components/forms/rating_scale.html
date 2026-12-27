@@ -1,0 +1,11 @@
+<div class="rating-scale" role="radiogroup" aria-labelledby="{{ widget.attrs.id }}_label" data-rating="{{ criteria }}">
+    {% for group, options, index in widget.optgroups %}
+        {% for option in options %}
+            <label>
+                {% include "django/forms/widgets/input.html" with widget=option only %}
+                <strong>{{ option.value }}</strong>
+                <span>{{ option.label }}</span>
+            </label>
+        {% endfor %}
+    {% endfor %}
+</div>

@@ -127,7 +127,7 @@ class FormRenderingTests(PlatformTestCase):
         self.assertIn('href="%s"' % reverse("location_list"), html)
 
     def test_invalid_post_shows_field_errors(self):
-        response = self.client.post(reverse("location_create"), {"name": "", "program": ""})
+        response = self.client.post(reverse("location_create"), {"name": ""})
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, '<span class="field-error">This field is required.</span>', html=True)
 

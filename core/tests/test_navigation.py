@@ -20,7 +20,7 @@ class NavItemTests(SimpleTestCase):
                 reverse(item.url_name)
 
     def test_group_is_active_when_child_matches_prefix(self):
-        group = NavItem("Configuration", "configuration_home", children=(
+        group = NavItem("DREAMS", "configuration_home", children=(
             NavItem("Locations", "location_list", match_prefix="location_"),
         ))
         resolved = group.resolve("location_edit")
@@ -38,11 +38,15 @@ class SidebarRenderTests(PlatformTestCase):
         html = self.client.get(url).content.decode()
         return re.findall(r'class="sidebar-(?:link|sublink)[^"]*\bactive\b[^"]*"[^>]*>(?:\s*<span[^>]*>.*?</span>\s*<span class="sidebar-label">)?([^<]+)<', html, re.S), html
 
-    def test_edit_page_opens_configuration_and_marks_locations(self):
+    def test_edit_page_opens_dreams_and_marks_locations(self):
         location, _, _ = self.create_cohort()
         labels, html = self.active_labels(reverse("location_edit", args=[location.pk]))
         self.assertIn('class="sidebar-group open"', html)
-        self.assertEqual([label.strip() for label in labels], ["Configuration", "Locations"])
+        self.assertEqual([label.strip() for label in labels], ["DREAMS", "Locations"])
+
+    def test_settings_marks_dreams_and_settings(self):
+        labels, _ = self.active_labels(reverse("dreams_settings"))
+        self.assertEqual([label.strip() for label in labels], ["DREAMS", "Settings"])
 
     def test_resources_immediately_precedes_audit_trail(self):
         html = self.client.get(reverse("admin_dashboard")).content.decode()
@@ -53,7 +57,7 @@ class SidebarRenderTests(PlatformTestCase):
         labels, html = self.active_labels(reverse("admin_dashboard"))
         self.assertEqual([label.strip() for label in labels], ["Dashboard"])
         self.assertIn('class="sidebar-group open"', html)
-        self.assertIn('aria-label="Toggle configuration options" aria-expanded="true"', html)
+        self.assertIn('aria-label="Toggle DREAMS options" aria-expanded="true"', html)
 
     def test_users_pages_mark_users(self):
         labels, _ = self.active_labels(reverse("platform_user_create"))
@@ -71,12 +75,12 @@ class WorkspaceNavigationTests(PlatformTestCase):
                 self.assertContains(response, 'aria-label="Workspace navigation"')
                 self.assertContains(response, 'id="sidebarToggle"')
                 self.assertContains(response, 'id="accountButton"')
-                self.assertContains(response, 'href="/workspace/" class="admin-brand"')
-                self.assertContains(response, 'href="/workspace/#reports"')
-                self.assertNotContains(response, 'href="/admin/users/"')
-                self.assertNotContains(response, 'href="/admin/configuration/"')
-                self.assertNotContains(response, 'href="/admin/audit-log/"')
-                self.assertNotContains(response, 'href="/workspace/#mentees"')
+                self.assertContains(response, 'href="/dreams/workspace/" class="admin-brand"')
+                self.assertContains(response, 'href="/dreams/workspace/#reports"')
+                self.assertNotContains(response, 'href="/dreams/users/"')
+                self.assertNotContains(response, 'href="/dreams/configuration/"')
+                self.assertNotContains(response, 'href="/dreams/audit-log/"')
+                self.assertNotContains(response, 'href="/dreams/workspace/#mentees"')
 
     def test_multiple_roles_share_one_cohort_and_keep_role_shortcuts(self):
         cohort = self.create_cohort()[2]
@@ -86,19 +90,19 @@ class WorkspaceNavigationTests(PlatformTestCase):
         self.client.force_login(user)
         response = self.client.get(reverse("workspace_home"))
         self.assertContains(response, "One shared term", count=1)
-        self.assertContains(response, f'href="/workspace/#cohort-{cohort.pk}"', count=1)
-        self.assertContains(response, 'href="/workspace/#mentees"')
-        self.assertContains(response, 'href="/workspace/#mentorship"')
+        self.assertContains(response, f'href="/dreams/workspace/#cohort-{cohort.pk}"', count=1)
+        self.assertContains(response, 'href="/dreams/workspace/#mentees"')
+        self.assertContains(response, 'href="/dreams/workspace/#mentorship"')
         html = response.content.decode()
-        self.assertLess(html.index('href="/resources/"'), html.index('href="/admin/audit-log/"'))
+        self.assertLess(html.index('href="/dreams/resources/"'), html.index('href="/dreams/audit-log/"'))
 
-    def test_program_member_gets_groups_without_cohort_shortcuts(self):
-        user = CustomUser.objects.create_user(username="program-member")
-        ScopeMembership.objects.create(user=user, program=self.create_program(), role=CohortMembership.MENTOR)
+    def test_location_member_gets_groups_without_cohort_shortcuts(self):
+        user = self.create_dreams_user(username="location-member")
+        ScopeMembership.objects.create(user=user, location=self.create_cohort()[0], role=CohortMembership.MENTOR)
         self.client.force_login(user)
         response = self.client.get(reverse("workspace_home"))
-        self.assertContains(response, "Program: DREAMS")
-        self.assertContains(response, 'href="/resources/"')
+        self.assertContains(response, "Location: Kochi")
+        self.assertContains(response, 'href="/dreams/resources/"')
         self.assertNotContains(response, "My cohorts")
         self.assertNotContains(response, "My reports")
         self.assertNotContains(response, "Prepare Activity Report")

@@ -1,0 +1,62 @@
+.timeline-overview {
+    container-type: inline-size;
+    display: grid;
+    gap: 1rem;
+}
+
+.timeline-overview .stat-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+@container (max-width: 42rem) {
+    .timeline-overview .stat-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .timeline-overview .stat-card:last-child {
+        grid-column: 1 / -1;
+    }
+}
+
+.timeline-progress-panel,
+.timeline-empty {
+    padding: 1.25rem clamp(1rem, 3vw, 1.5rem);
+}
+
+.timeline-progress-panel .u-row-between {
+    gap: 0.75rem;
+}
+
+.timeline-container {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2rem;
+    margin-top: 2rem;
+    overflow-wrap: anywhere;
+}
+
+.timeline-term-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+}
+
+.timeline-term-heading .cell-note,
+.timeline-empty p {
+    margin: 0;
+}
+
+.timeline-activities-list > .card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.5rem;
+}
+
+.timeline-activities-list .role-chip {
+    gap: 0.3rem;
+}
+
+.timeline-activities-list .u-color-muted strong {
+    white-space: nowrap;
+}

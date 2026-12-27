@@ -1,0 +1,32 @@
+{% extends "layouts/admin.html" %}
+{% load nav %}
+{% block title %}Application launcher{% endblock %}
+{% block page_content %}
+<section class="launch">
+    <header class="launch-heading">
+        <div>
+            <h1>{% if user.first_name and "@" not in user.first_name %}Welcome, {{ user.first_name }}{% else %}Welcome to Let Us Dream{% endif %}</h1>
+            <p>Choose an option to get started.</p>
+        </div>
+        <div class="launch-account">
+            <span class="account-avatar" aria-hidden="true">{{ user.first_name|default:user.username|first|upper }}</span>
+            <div>
+                <small>Signed in as</small>
+                <bdi>{{ user.email|default:user.username }}</bdi>
+            </div>
+        </div>
+    </header>
+    <div class="launch-grid">
+        {% launcher_apps user as apps %}
+        {% for app in apps %}
+            {% include "core/portal/launch_card.html" with slug=app.slug name=app.name description=app.description url=app.url logo=app.logo active=app.is_active available=app.available external=app.external only %}
+        {% endfor %}
+        {% if user.is_platform_admin %}
+            {% url 'central_users' as users_url %}
+            {% url 'applications' as apps_url %}
+            {% include "core/portal/launch_card.html" with slug="users" name="Manage Users" description="Create accounts and assign access to applications." url=users_url active=True available=True only %}
+            {% include "core/portal/launch_card.html" with slug="applications" name="Manage Applications" description="Add applications and control their order and visibility." url=apps_url active=True available=True only %}
+        {% endif %}
+    </div>
+</section>
+{% endblock %}

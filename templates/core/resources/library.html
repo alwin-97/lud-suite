@@ -10,10 +10,10 @@
     </div>
 {% else %}
 {% page_header eyebrow="Resource library" title=scope.name|default:"Resources" description="Images, videos and files shared with your groups and their parent levels." %}
-    {% if user.is_platform_admin and scope %}
+    {% if user.is_dreams_admin and scope %}
         <a href="{{ detail_url }}" class="button button--secondary">View {{ scope_type }}</a>
     {% endif %}
-    <a href="{% if user.is_platform_admin %}{% url 'admin_dashboard' %}{% else %}{% url 'workspace_home' %}{% endif %}" class="button button--secondary">My workspace</a>
+    <a href="{% if user.is_dreams_admin %}{% url 'admin_dashboard' %}{% else %}{% url 'workspace_home' %}{% endif %}" class="button button--secondary">My workspace</a>
     {% if can_upload %}<a href="{{ library_url }}#add-resources" data-resource-drawer class="button button--primary">Add resources</a>{% endif %}
 {% endpage_header %}
 {% endif %}

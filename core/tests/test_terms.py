@@ -21,6 +21,51 @@ class TermAndResourceTests(PlatformTestCase):
         self.client.force_login(self.admin)
         _, _, self.cohort = self.create_cohort()
 
+    def test_admin_can_manage_more_than_three_terms_from_a_cohort(self):
+        create = reverse("cohort_term_create", args=[self.cohort.pk])
+        manage = reverse("cohort_manage", args=[self.cohort.pk])
+        for number in range(1, 5):
+            data = {"name": f"Module {number}", "sequence": number, "is_active": "on"}
+            response = self.client.post(create, data, HTTP_X_FORM_DRAWER="true")
+            self.assertEqual(response.json(), {"saved": True})
+        self.assertEqual(self.cohort.terms.count(), 4)
+        self.assertContains(self.client.get(reverse("cohort_list")), f'href="{manage}#terms"')
+        fourth = self.cohort.terms.get(sequence=4)
+        edit = reverse("cohort_term_edit", args=[self.cohort.pk, fourth.pk])
+        detail = self.client.get(reverse("cohort_detail", args=[self.cohort.pk]))
+        self.assertContains(detail, f'href="{edit}" data-form-drawer')
+        self.assertContains(detail, f'href="{create}" data-form-drawer')
+        self.assertContains(self.client.get(manage), "Module 4")
+        duplicate = self.client.post(create, data, HTTP_X_FORM_DRAWER="true")
+        self.assertContains(duplicate, "already has a term with this name")
+        self.assertEqual(self.client.get(create).context["form"].initial["sequence"], 5)
+
+    def test_term_visibility_follows_membership_and_active_status(self):
+        member = self.create_member(cohort=self.cohort)
+        term = self.cohort.terms.create(name="Field research")
+        private = self.cohort.terms.create(name="Upcoming module", sequence=2, is_active=False)
+        session = CohortActivity.objects.create(
+            cohort=self.cohort, term=term, title="Mentor briefing", target_audience="mentors",
+        )
+        detail = reverse("cohort_term_detail", args=[self.cohort.pk, term.pk])
+        hidden = reverse("cohort_term_detail", args=[self.cohort.pk, private.pk])
+        self.assertContains(self.client.get(hidden), private.name)
+        self.client.force_login(member)
+        for name in ("workspace_home", "cohort_manage", "cohort_timeline"):
+            url = reverse(name, args=[] if name == "workspace_home" else [self.cohort.pk])
+            response = self.client.get(url)
+            self.assertContains(response, f'href="{detail}"')
+            self.assertNotContains(response, private.name)
+            self.assertNotContains(response, session.title)
+        page = self.client.get(detail)
+        self.assertNotContains(page, session.title)
+        self.assertNotContains(page, "Edit term")
+        self.assertEqual(self.client.get(hidden).status_code, 404)
+        other = self.create_cohort(name="Another group")[2]
+        self.client.force_login(self.create_member("outside@example.com", cohort=other))
+        self.assertNotContains(self.client.get(reverse("workspace_home")), term.name)
+        self.assertEqual(self.client.get(detail).status_code, 403)
+
     def test_create_term_with_documents_images_and_links(self):
         doc_file = SimpleUploadedFile(
             "syllabus.pdf",
@@ -142,7 +187,7 @@ class TermAndResourceTests(PlatformTestCase):
         self.assertFalse(TermResource.objects.filter(pk=res.pk).exists())
 
     def test_workspace_displays_cohort_terms_to_authorized_user(self):
-        user = CustomUser.objects.create_user(
+        user = self.create_dreams_user(
             username="member@example.com", email="member@example.com"
         )
         CohortMembership.objects.create(
@@ -171,7 +216,7 @@ class TermAndResourceTests(PlatformTestCase):
         self.assertContains(response, "https://example.com/welcome")
 
     def test_allocate_and_reallocate_senior_member_with_history(self):
-        user = CustomUser.objects.create_user(
+        user = self.create_dreams_user(
             username="senior@example.com", email="senior@example.com", first_name="Sam"
         )
         # 1. Allocate as Mentee initially
@@ -288,21 +333,21 @@ class RolePermissionMatrixAndRBACTests(PlatformTestCase):
     def setUp(self):
         super().setUp()
         _, _, self.cohort = self.create_cohort()
-        self.leader = CustomUser.objects.create_user(
+        self.leader = self.create_dreams_user(
             username="leader@example.com", email="leader@example.com", first_name="Leader"
         )
         CohortMembership.objects.create(
             user=self.leader, cohort=self.cohort, role=CohortMembership.COMMUNITY_LEADER
         )
 
-        self.senior = CustomUser.objects.create_user(
+        self.senior = self.create_dreams_user(
             username="senior@example.com", email="senior@example.com", first_name="Senior"
         )
         CohortMembership.objects.create(
             user=self.senior, cohort=self.cohort, role=CohortMembership.SENIOR_MEMBER
         )
 
-        self.mentee = CustomUser.objects.create_user(
+        self.mentee = self.create_dreams_user(
             username="mentee@example.com", email="mentee@example.com", first_name="Mentee"
         )
         CohortMembership.objects.create(
@@ -486,14 +531,14 @@ class UserActivityReportTests(PlatformTestCase):
     def setUp(self):
         super().setUp()
         _, _, self.cohort = self.create_cohort()
-        self.leader = CustomUser.objects.create_user(
+        self.leader = self.create_dreams_user(
             username="leader@example.com", email="leader@example.com", first_name="Leader"
         )
         CohortMembership.objects.create(
             user=self.leader, cohort=self.cohort, role=CohortMembership.COMMUNITY_LEADER
         )
 
-        self.mentee = CustomUser.objects.create_user(
+        self.mentee = self.create_dreams_user(
             username="mentee@example.com", email="mentee@example.com", first_name="Alex"
         )
         CohortMembership.objects.create(
@@ -644,7 +689,7 @@ class UserActivityReportTests(PlatformTestCase):
     def test_unrelated_user_cannot_view_or_edit_another_user_report(self):
         # Create an unrelated user in a separate cohort
         _, _, other_cohort = self.create_cohort(name="Separate Cohort")
-        other_user = CustomUser.objects.create_user(
+        other_user = self.create_dreams_user(
             username="other@example.com", email="other@example.com"
         )
         CohortMembership.objects.create(
@@ -677,21 +722,21 @@ class TermTaskAndQuestionTests(PlatformTestCase):
     def setUp(self):
         super().setUp()
         _, _, self.cohort = self.create_cohort()
-        self.leader = CustomUser.objects.create_user(
+        self.leader = self.create_dreams_user(
             username="task_leader@example.com", email="task_leader@example.com", first_name="TaskLeader"
         )
         CohortMembership.objects.create(
             user=self.leader, cohort=self.cohort, role=CohortMembership.COMMUNITY_LEADER
         )
 
-        self.mentor = CustomUser.objects.create_user(
+        self.mentor = self.create_dreams_user(
             username="task_mentor@example.com", email="task_mentor@example.com", first_name="TaskMentor"
         )
         CohortMembership.objects.create(
             user=self.mentor, cohort=self.cohort, role=CohortMembership.MENTOR
         )
 
-        self.mentee = CustomUser.objects.create_user(
+        self.mentee = self.create_dreams_user(
             username="task_mentee@example.com", email="task_mentee@example.com", first_name="TaskMentee"
         )
         CohortMembership.objects.create(
@@ -962,7 +1007,7 @@ class MentorAndSeniorMentorScopeTests(PlatformTestCase):
         )
 
         # Leader
-        self.leader = CustomUser.objects.create_user(
+        self.leader = self.create_dreams_user(
             username="scoped_leader@example.com", email="scoped_leader@example.com", first_name="Leader"
         )
         CohortMembership.objects.create(
@@ -970,7 +1015,7 @@ class MentorAndSeniorMentorScopeTests(PlatformTestCase):
         )
 
         # Senior Mentor
-        self.senior_mentor = CustomUser.objects.create_user(
+        self.senior_mentor = self.create_dreams_user(
             username="senior_mentor@example.com", email="senior_mentor@example.com", first_name="SeniorMentor"
         )
         CohortMembership.objects.create(
@@ -978,13 +1023,13 @@ class MentorAndSeniorMentorScopeTests(PlatformTestCase):
         )
 
         # Mentor A and Mentee A
-        self.mentor_a = CustomUser.objects.create_user(
+        self.mentor_a = self.create_dreams_user(
             username="mentor_a@example.com", email="mentor_a@example.com", first_name="MentorA"
         )
         CohortMembership.objects.create(
             user=self.mentor_a, cohort=self.cohort, role=CohortMembership.MENTOR
         )
-        self.mentee_a = CustomUser.objects.create_user(
+        self.mentee_a = self.create_dreams_user(
             username="mentee_a@example.com", email="mentee_a@example.com", first_name="MenteeA"
         )
         CohortMembership.objects.create(
@@ -992,13 +1037,13 @@ class MentorAndSeniorMentorScopeTests(PlatformTestCase):
         )
 
         # Mentor B and Mentee B
-        self.mentor_b = CustomUser.objects.create_user(
+        self.mentor_b = self.create_dreams_user(
             username="mentor_b@example.com", email="mentor_b@example.com", first_name="MentorB"
         )
         CohortMembership.objects.create(
             user=self.mentor_b, cohort=self.cohort, role=CohortMembership.MENTOR
         )
-        self.mentee_b = CustomUser.objects.create_user(
+        self.mentee_b = self.create_dreams_user(
             username="mentee_b@example.com", email="mentee_b@example.com", first_name="MenteeB"
         )
         CohortMembership.objects.create(
@@ -1016,7 +1061,7 @@ class MentorAndSeniorMentorScopeTests(PlatformTestCase):
 
         # Outside Cohort and Out-of-scope Mentee
         _, _, self.other_cohort = self.create_cohort(name="External Cohort")
-        self.outside_mentee = CustomUser.objects.create_user(
+        self.outside_mentee = self.create_dreams_user(
             username="outside_mentee@example.com", email="outside_mentee@example.com", first_name="Outside"
         )
         CohortMembership.objects.create(

@@ -1,4 +1,4 @@
 <details data-inline-drawer{% if form.errors %} open{% endif %}>
-    <summary class="button button--primary"><i class="fi fi-rr-plus" aria-hidden="true"></i> {{ title }}</summary>
+    <summary class="button button--primary{% if compact %} button--sm{% endif %}"><i class="fi fi-rr-plus" aria-hidden="true"></i> {{ title }}</summary>
     {% include "components/forms/admin_form.html" with form=form action=action submit_label=title layout="grid" csrf_token=csrf_token only %}
 </details>

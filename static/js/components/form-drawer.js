@@ -71,7 +71,7 @@
 
     function isResourceURL(url) {
         return url.origin === window.location.origin && (url.pathname === resourcePrefix || (
-            url.pathname.startsWith(resourcePrefix) && /^(program|location|chapter|cohort)\/\d+\/$/.test(url.pathname.slice(resourcePrefix.length))
+            url.pathname.startsWith(resourcePrefix) && /^(location|chapter|cohort)\/\d+\/$/.test(url.pathname.slice(resourcePrefix.length))
         ));
     }
 

@@ -9,6 +9,11 @@
                 </span>
             </summary>
             <div class="workspace-term-content">
+                <div>
+                    <a href="{% url 'cohort_term_detail' cohort.pk term.pk %}" class="button button--secondary button--sm">
+                        <i class="fi fi-rr-folder-open" aria-hidden="true"></i> View term
+                    </a>
+                </div>
                 {% if term.description %}
                     <p class="workspace-term-desc">{{ term.description }}</p>
                 {% endif %}

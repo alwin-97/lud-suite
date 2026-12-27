@@ -1,0 +1,14 @@
+<label>Term
+    <select name="term" class="form-control">
+        <option value="">All terms</option>
+        {% for t in access.terms %}<option value="{{ t.pk }}"{% if term == t %} selected{% endif %}>{{ t.name }}</option>{% endfor %}
+    </select>
+</label>
+{% if access.evaluate or access.supervise %}
+<label>Mentee
+    <select name="mentee" class="form-control">
+        <option value="">All accessible mentees</option>
+        {% for p in access.people %}<option value="{{ p.pk }}"{% if person == p %} selected{% endif %}>{{ p }} · {{ p.email }}</option>{% endfor %}
+    </select>
+</label>
+{% endif %}

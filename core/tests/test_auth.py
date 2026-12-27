@@ -39,7 +39,7 @@ class AdminAuthenticationTests(PlatformTestCase):
             {"email": "admin@example.com", "password": "testpass123"},
         )
 
-        self.assertRedirects(response, reverse("admin_dashboard"))
+        self.assertRedirects(response, reverse("launcher"))
         self.assertEqual(int(self.client.session["_auth_user_id"]), self.admin.pk)
 
     def test_invalid_credentials_reopen_password_fallback(self):
@@ -61,7 +61,7 @@ class AdminAuthenticationTests(PlatformTestCase):
             f"{reverse('login')}?next={reverse('admin_dashboard')}",
         )
 
-    def test_provisioned_user_reaches_workspace(self):
+    def test_provisioned_user_reaches_launcher(self):
         _, _, cohort = self.create_cohort()
         user = CustomUser.objects.create_user(
             username="leader@example.com",
@@ -76,7 +76,7 @@ class AdminAuthenticationTests(PlatformTestCase):
 
         response = self.client.get(reverse("role-redirect"))
 
-        self.assertRedirects(response, reverse("workspace_home"))
+        self.assertRedirects(response, reverse("launcher"))
 
     def test_member_can_sign_in_by_username_or_email_without_google(self):
         self.google_app.delete()
@@ -89,7 +89,7 @@ class AdminAuthenticationTests(PlatformTestCase):
                 response = self.client.post(reverse("login"), {
                     "username": identifier, "password": "testpass123",
                 })
-                self.assertRedirects(response, reverse("workspace_home"))
+                self.assertRedirects(response, reverse("launcher"))
                 self.assertEqual(int(self.client.session["_auth_user_id"]), member.pk)
                 self.assertEqual(self.client.get(reverse("admin_dashboard")).status_code, 403)
                 self.client.logout()
@@ -99,42 +99,36 @@ class AdminAuthenticationTests(PlatformTestCase):
             username="regional", email="regional@example.com", password="testpass123",
         )
         ScopeMembership.objects.create(
-            user=member, program=self.create_program(), role=CohortMembership.MENTOR,
+            user=member, location=self.create_cohort()[0], role=CohortMembership.MENTOR,
         )
         response = self.client.post(reverse("login"), {
             "username": member.username, "password": "testpass123",
         })
-        self.assertRedirects(response, reverse("workspace_home"))
+        self.assertRedirects(response, reverse("launcher"))
 
     def test_password_does_not_override_provisioning(self):
         member = CustomUser.objects.create_user(
             username="participant", email="participant@example.com", password="testpass123",
         )
         credentials = {"username": member.username, "password": "testpass123"}
-        self.client.post(reverse("login"), credentials)
-        self.assertNotIn("_auth_user_id", self.client.session)
-        location, _, cohort = self.create_cohort()
-        CohortMembership.objects.create(user=member, cohort=cohort, role=CohortMembership.MENTEE)
-        location.is_active = False
-        location.save()
-        self.client.post(reverse("login"), credentials)
-        self.assertNotIn("_auth_user_id", self.client.session)
-        location.is_active = True
-        location.save()
+        self.assertRedirects(self.client.post(reverse("login"), credentials), reverse("launcher"))
+        self.assertEqual(self.client.get(reverse("dreams")).status_code, 403)
+        self.client.logout()
         member.is_active = False
         member.save()
         self.client.post(reverse("login"), credentials)
         self.assertNotIn("_auth_user_id", self.client.session)
 
-    def test_unprovisioned_user_is_not_authorized(self):
+    def test_central_account_can_use_launcher(self):
         user = CustomUser.objects.create_user(
             username="unknown@example.com",
             email="unknown@example.com",
         )
 
-        self.assertFalse(user.is_authorized_user)
+        self.assertTrue(user.is_authorized_user)
+        self.assertEqual(user.active_role_codes, [])
 
-    def test_inactive_location_revokes_user_access(self):
+    def test_inactive_location_revokes_roles(self):
         location, _, cohort = self.create_cohort()
         user = CustomUser.objects.create_user(
             username="inactive-location@example.com",
@@ -148,7 +142,8 @@ class AdminAuthenticationTests(PlatformTestCase):
         location.is_active = False
         location.save(update_fields=["is_active"])
 
-        self.assertFalse(user.is_authorized_user)
+        self.assertTrue(user.is_authorized_user)
+        self.assertEqual(user.active_role_codes, [])
 
     def test_google_adapter_accepts_only_provisioned_email(self):
         _, _, cohort = self.create_cohort()
@@ -238,7 +233,7 @@ class PlatformCredentialsTests(PlatformTestCase):
         response = self.client.post(reverse("login"), {
             "username": self.data["username"], "password": new_password,
         })
-        self.assertRedirects(response, reverse("workspace_home"))
+        self.assertRedirects(response, reverse("launcher"))
 
     def test_existing_google_only_user_can_be_given_a_password(self):
         member = self.create_member(email=self.data["email"])
@@ -252,7 +247,7 @@ class PlatformCredentialsTests(PlatformTestCase):
         self.assertEqual(member.username, member.email)
         self.client.logout()
         response = self.client.post(reverse("login"), {"username": member.email, "password": password})
-        self.assertRedirects(response, reverse("workspace_home"))
+        self.assertRedirects(response, reverse("launcher"))
 
     def test_password_validation_and_identifier_conflicts(self):
         for fields, field in [

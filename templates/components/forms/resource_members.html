@@ -26,10 +26,12 @@
         {{ members_form.role.label_tag }}{{ members_form.role }}{{ members_form.role.errors }}
         <small>This role applies to all people being added. Save, then edit to add people with another role.</small>
     </div>
+    {% if members_form.reactivate_accounts %}
     <div class="form-field form-field--checkbox">
         {{ members_form.reactivate_accounts }}{{ members_form.reactivate_accounts.label_tag }}
         <small>{{ members_form.reactivate_accounts.help_text }}</small>
     </div>
+    {% endif %}
     {% if member_history %}
         <details>
             <summary>Recent membership changes</summary>

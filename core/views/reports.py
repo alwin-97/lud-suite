@@ -2,7 +2,6 @@ from decimal import Decimal
 
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
-from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.views.generic import CreateView, DeleteView, DetailView, UpdateView
@@ -15,12 +14,14 @@ from core.models import (
     UserActivityReport,
     log_change,
 )
-from core.permissions import audience_filter, can_manage_user_activity_report, report_cohort_ids
+from core.permissions import (
+    audience_filter, can_manage_user_activity_report, report_memberships, reports_for_memberships,
+)
 from core.views.mixins import DrawerFormMixin
 
 
 class UserActivityReportDetailView(DetailView):
-    """Comprehensive activity dossier and evaluation report for a specific participant."""
+    """Reports for a participant’s currently active cohort roles."""
 
     model = CustomUser
     pk_url_kwarg = "user_id"
@@ -28,9 +29,11 @@ class UserActivityReportDetailView(DetailView):
     context_object_name = "target_user"
 
     def dispatch(self, request, *args, **kwargs):
-        self.target_user = get_object_or_404(CustomUser, pk=kwargs["user_id"])
-        self.allowed_ids = report_cohort_ids(request.user, self.target_user)
-        if not self.allowed_ids and not getattr(request.user, "is_platform_admin", False):
+        self.target_user = get_object_or_404(CustomUser, applications__slug="dreams", pk=kwargs["user_id"])
+        self.memberships = list(report_memberships(request.user, self.target_user).select_related(
+            "cohort__chapter__location"
+        ))
+        if not self.memberships and not getattr(request.user, "is_dreams_admin", False):
             raise PermissionDenied("You do not have permission to view activity reports for this user.")
         return super().dispatch(request, *args, **kwargs)
 
@@ -41,111 +44,51 @@ class UserActivityReportDetailView(DetailView):
         context = super().get_context_data(**kwargs)
         user = self.target_user
 
-        # Memberships
-        memberships = list(
-            user.cohort_memberships.filter(is_active=True, cohort_id__in=self.allowed_ids).select_related(
-                "cohort",
-                "cohort__chapter",
-                "cohort__chapter__location",
-                "cohort__chapter__location__program",
-            )
-        )
-        cohorts = list({m.cohort_id: m.cohort for m in memberships}.values())
-        user_roles = {m.role for m in memberships}
-
-        # Filtering parameters
-        selected_cohort_id = self.request.GET.get("cohort", "").strip()
-        selected_term_id = self.request.GET.get("term", "").strip()
-        selected_status = self.request.GET.get("status", "").strip()
-
-        # Target cohort activities relevant to user's assigned cohorts & roles
-        activity_filter = audience_filter(memberships)
-        if selected_cohort_id and selected_cohort_id not in {str(c.pk) for c in cohorts}:
-            raise PermissionDenied
-        if selected_term_id and not selected_term_id.isdecimal():
-            raise PermissionDenied
-
-        if selected_cohort_id:
-            activity_filter &= Q(cohort_id=selected_cohort_id)
-        if selected_term_id:
-            activity_filter &= Q(term_id=selected_term_id)
-
-        targeted_activities = list(
-            CohortActivity.objects.filter(activity_filter)
-            .select_related("cohort", "term")
-            .order_by("cohort__name", "term__sequence", "sequence", "start_date")
-        )
-
-        # Submitted / Prepared user activity reports
-        report_filter = Q(user=user)
-        history = ChangeHistory.objects.filter(actor=user)
-        if not self.request.user.is_platform_admin:
-            report_filter &= Q(cohort_id__in=self.allowed_ids)
-            history = history.filter(cohort_id__in=self.allowed_ids)
-        if selected_cohort_id:
-            report_filter &= Q(cohort_id=selected_cohort_id)
-        if selected_term_id:
-            report_filter &= Q(term_id=selected_term_id)
-        if selected_status:
-            report_filter &= Q(status=selected_status)
-
-        reports = list(
-            UserActivityReport.objects.filter(report_filter)
-            .select_related("cohort", "term", "activity", "reviewed_by")
-            .order_by("-report_date", "-created_at")
-        )
-
-        # Contribution audit trail
-        audit_trail = list(
-            history.select_related("cohort").order_by("-created_at")[:25]
-        )
-
-        # Statistics & KPI metrics
-        total_targeted = len(targeted_activities)
-        completed_activities = sum(1 for a in targeted_activities if a.status == CohortActivity.Status.COMPLETED)
-        in_progress_activities = sum(1 for a in targeted_activities if a.status == CohortActivity.Status.IN_PROGRESS)
-        planned_activities = sum(1 for a in targeted_activities if a.status == CohortActivity.Status.PLANNED)
-
-        total_reports = len(reports)
-        approved_reports = sum(1 for r in reports if r.status == UserActivityReport.Status.APPROVED)
-        submitted_reports = sum(1 for r in reports if r.status == UserActivityReport.Status.SUBMITTED)
-        reviewed_reports = sum(1 for r in reports if r.status == UserActivityReport.Status.REVIEWED)
-        draft_reports = sum(1 for r in reports if r.status == UserActivityReport.Status.DRAFT)
-
-        total_hours = sum(r.hours_spent for r in reports) if reports else Decimal("0.0")
-
         viewer = self.request.user
-        create_ids = report_cohort_ids(viewer, user, "create")
-        update_ids = report_cohort_ids(viewer, user, "update")
-        delete_ids = report_cohort_ids(viewer, user, "delete")
-        for report in reports:
-            report.can_edit = viewer.is_platform_admin or report.cohort_id in update_ids
-            report.can_review = report.can_edit and viewer != user
-            report.can_delete = viewer.is_platform_admin or report.cohort_id in delete_ids
+        cohorts = {str(m.cohort_id): m.cohort for m in self.memberships}
+        roles = {m.role: m.get_role_display() for m in self.memberships}
+        cohort = self.request.GET.get("cohort", "").strip()
+        role = self.request.GET.get("role", "").strip()
+        term = self.request.GET.get("term", "").strip()
+        status = self.request.GET.get("status", "").strip()
+        if (cohort and cohort not in cohorts) or (role and role not in roles):
+            raise PermissionDenied
+        if term and (not term.isdecimal() or len(term) > 18):
+            raise PermissionDenied
 
+        memberships = [
+            m for m in self.memberships
+            if (not cohort or str(m.cohort_id) == cohort) and (not role or m.role == role)
+        ]
+        reports = reports_for_memberships(user, memberships).select_related(
+            "cohort", "term", "activity", "reviewed_by"
+        )
+        if term:
+            reports = reports.filter(term_id=term)
+        if status:
+            reports = reports.filter(status=status)
+        reports = list(reports)
+
+        def permitted(action):
+            return set(report_memberships(viewer, user, action).values_list("cohort_id", "role"))
+
+        create = permitted("create")
+        update = permitted("update")
+        delete = permitted("delete")
+        for report in reports:
+            key = (report.cohort_id, report.role)
+            report.can_edit = key in update
+            report.can_review = report.can_edit and viewer != user
+            report.can_delete = key in delete
+
+        completed = sum(r.progress_status == CohortActivity.Status.COMPLETED for r in reports)
         context.update(
-            memberships=memberships,
-            cohorts=cohorts,
-            user_roles=user_roles,
-            targeted_activities=targeted_activities,
-            reports=reports,
-            audit_trail=audit_trail,
-            total_targeted=total_targeted,
-            completed_activities=completed_activities,
-            in_progress_activities=in_progress_activities,
-            planned_activities=planned_activities,
-            completion_rate=round((completed_activities / total_targeted * 100)) if total_targeted else 0,
-            total_reports=total_reports,
-            approved_reports=approved_reports,
-            submitted_reports=submitted_reports,
-            reviewed_reports=reviewed_reports,
-            draft_reports=draft_reports,
-            total_hours=total_hours,
-            selected_cohort=selected_cohort_id,
-            selected_term=selected_term_id,
-            selected_status=selected_status,
-            can_create=bool(create_ids),
-            create_ids=create_ids,
+            memberships=memberships, cohorts=list(cohorts.values()), roles=roles,
+            reports=reports, total_reports=len(reports), completed_reports=completed,
+            completion_rate=round(completed / len(reports) * 100) if reports else 0,
+            total_hours=sum((r.hours_spent for r in reports), Decimal("0.0")),
+            selected_cohort=cohort, selected_role=role, selected_term=term, selected_status=status,
+            can_create=any((m.cohort_id, m.role) in create for m in memberships),
         )
         return context
 
@@ -158,17 +101,17 @@ class UserActivityReportCreateView(DrawerFormMixin, CreateView):
     template_name = "core/admin/form.html"
 
     def dispatch(self, request, *args, **kwargs):
-        self.target_user = get_object_or_404(CustomUser, pk=kwargs["user_id"])
-        self.allowed_ids = report_cohort_ids(request.user, self.target_user, "create")
-        if not self.allowed_ids:
+        self.target_user = get_object_or_404(CustomUser, applications__slug="dreams", pk=kwargs["user_id"])
+        self.memberships = list(report_memberships(request.user, self.target_user, "create"))
+        if not self.memberships:
             raise PermissionDenied("You do not have permission to prepare an activity report for this user.")
         return super().dispatch(request, *args, **kwargs)
 
     def get_form_kwargs(self):
         kwargs = super().get_form_kwargs()
         kwargs["target_user"] = self.target_user
-        kwargs["is_reviewer"] = self.request.user.is_platform_admin or self.request.user.pk != self.target_user.pk
-        kwargs["allowed_ids"] = self.allowed_ids
+        kwargs["is_reviewer"] = self.request.user.is_dreams_admin or self.request.user.pk != self.target_user.pk
+        kwargs["memberships"] = self.memberships
         return kwargs
 
     def get_initial(self):
@@ -177,9 +120,12 @@ class UserActivityReportCreateView(DrawerFormMixin, CreateView):
             value = self.request.GET.get(field, "")
             if value.isdecimal():
                 initial[field] = value
+        role = self.request.GET.get("role")
+        if role and any(m.role == role for m in self.memberships):
+            initial["role"] = role
         activity_id = self.request.GET.get("activity", "")
         if activity_id.isdecimal():
-            act = get_object_or_404(CohortActivity, pk=activity_id, cohort_id__in=self.allowed_ids)
+            act = get_object_or_404(CohortActivity, audience_filter(self.memberships), pk=activity_id)
             initial.update(activity=act.pk, title=f"Activity Report: {act.title}",
                            term=act.term_id, cohort=act.cohort_id)
         return initial
@@ -206,14 +152,14 @@ class UserActivityReportCreateView(DrawerFormMixin, CreateView):
         return response
 
     def get_success_url(self):
-        if self.request.user.pk == self.target_user.pk and not self.request.user.is_platform_admin:
+        if self.request.user.pk == self.target_user.pk and not self.request.user.is_dreams_admin:
             return reverse("workspace_home")
         return reverse("user_activity_report", args=[self.target_user.pk])
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         cancel_url = reverse("user_activity_report", args=[self.target_user.pk])
-        if self.request.user.pk == self.target_user.pk and not self.request.user.is_platform_admin:
+        if self.request.user.pk == self.target_user.pk and not self.request.user.is_dreams_admin:
             cancel_url = reverse("workspace_home")
 
         context.update(
@@ -236,9 +182,9 @@ class UserActivityReportUpdateView(DrawerFormMixin, UpdateView):
     template_name = "core/admin/form.html"
 
     def dispatch(self, request, *args, **kwargs):
-        self.target_user = get_object_or_404(CustomUser, pk=kwargs["user_id"])
+        self.target_user = get_object_or_404(CustomUser, applications__slug="dreams", pk=kwargs["user_id"])
         self.report = get_object_or_404(UserActivityReport, pk=kwargs["report_id"], user=self.target_user)
-        if not can_manage_user_activity_report(request.user, self.target_user, action="update", cohort=self.report.cohort):
+        if not can_manage_user_activity_report(request.user, self.target_user, action="update", cohort=self.report.cohort, role=self.report.role):
             raise PermissionDenied("You do not have permission to edit this activity report.")
         return super().dispatch(request, *args, **kwargs)
 
@@ -247,9 +193,11 @@ class UserActivityReportUpdateView(DrawerFormMixin, UpdateView):
 
     def get_form_kwargs(self):
         kwargs = super().get_form_kwargs()
-        kwargs["allowed_ids"] = {self.report.cohort_id}
+        kwargs["memberships"] = report_memberships(self.request.user, self.target_user, "update").filter(
+            cohort_id=self.report.cohort_id, role=self.report.role
+        )
         kwargs["target_user"] = self.target_user
-        kwargs["is_reviewer"] = self.request.user.is_platform_admin or self.request.user.pk != self.target_user.pk
+        kwargs["is_reviewer"] = self.request.user.is_dreams_admin or self.request.user.pk != self.target_user.pk
         return kwargs
 
     def form_valid(self, form):
@@ -267,14 +215,14 @@ class UserActivityReportUpdateView(DrawerFormMixin, UpdateView):
         return response
 
     def get_success_url(self):
-        if self.request.user.pk == self.target_user.pk and not self.request.user.is_platform_admin:
+        if self.request.user.pk == self.target_user.pk and not self.request.user.is_dreams_admin:
             return reverse("workspace_home")
         return reverse("user_activity_report", args=[self.target_user.pk])
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         cancel_url = reverse("user_activity_report", args=[self.target_user.pk])
-        if self.request.user.pk == self.target_user.pk and not self.request.user.is_platform_admin:
+        if self.request.user.pk == self.target_user.pk and not self.request.user.is_dreams_admin:
             cancel_url = reverse("workspace_home")
 
         context.update(
@@ -296,9 +244,9 @@ class UserActivityReportDeleteView(DeleteView):
     http_method_names = ["post"]
 
     def dispatch(self, request, *args, **kwargs):
-        self.target_user = get_object_or_404(CustomUser, pk=kwargs["user_id"])
+        self.target_user = get_object_or_404(CustomUser, applications__slug="dreams", pk=kwargs["user_id"])
         self.report = get_object_or_404(UserActivityReport, pk=kwargs["report_id"], user=self.target_user)
-        if not can_manage_user_activity_report(request.user, self.target_user, action="delete", cohort=self.report.cohort):
+        if not can_manage_user_activity_report(request.user, self.target_user, action="delete", cohort=self.report.cohort, role=self.report.role):
             raise PermissionDenied("You do not have permission to delete this activity report.")
         return super().dispatch(request, *args, **kwargs)
 
@@ -318,7 +266,7 @@ class UserActivityReportDeleteView(DeleteView):
             description=f"Deleted activity report '{title}' for {self.target_user}.",
         )
         messages.success(self.request, f"Activity report '{title}' deleted.")
-        if self.request.user.pk == self.target_user.pk and not self.request.user.is_platform_admin:
+        if self.request.user.pk == self.target_user.pk and not self.request.user.is_dreams_admin:
             return redirect("workspace_home")
         return redirect("user_activity_report", user_id=self.target_user.pk)
 
@@ -332,11 +280,11 @@ class UserActivityReportReviewView(DrawerFormMixin, UpdateView):
     template_name = "core/admin/form.html"
 
     def dispatch(self, request, *args, **kwargs):
-        self.target_user = get_object_or_404(CustomUser, pk=kwargs["user_id"])
+        self.target_user = get_object_or_404(CustomUser, applications__slug="dreams", pk=kwargs["user_id"])
         self.report = get_object_or_404(UserActivityReport, pk=kwargs["report_id"], user=self.target_user)
-        if request.user.pk == self.target_user.pk and not request.user.is_platform_admin:
+        if request.user.pk == self.target_user.pk and not request.user.is_dreams_admin:
             raise PermissionDenied("You cannot review your own activity report.")
-        if not can_manage_user_activity_report(request.user, self.target_user, action="update", cohort=self.report.cohort):
+        if not can_manage_user_activity_report(request.user, self.target_user, action="update", cohort=self.report.cohort, role=self.report.role):
             raise PermissionDenied("You do not have permission to review activity reports for this user.")
         return super().dispatch(request, *args, **kwargs)
 

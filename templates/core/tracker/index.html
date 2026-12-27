@@ -1,0 +1,56 @@
+{% extends "layouts/admin.html" %}
+{% load static ui %}
+{% block title %}Mentee tracker · {{ cohort.name }}{% endblock %}
+{% block page_content %}
+{% page_header eyebrow=cohort.name title="Mentee tracker" %}
+    {% if user.is_dreams_admin %}
+        <a href="{% url 'cohort_manage' cohort.pk %}" class="button button--secondary">Back to cohort</a>
+    {% else %}
+        <a href="{% url 'workspace_home' %}#cohort-{{ cohort.pk }}" class="button button--secondary">My workspace</a>
+    {% endif %}
+    {% if scoring_terms|length == 1 %}
+        <a href="{% url 'evaluation_create' cohort.pk scoring_terms.0.pk %}{% if person %}?mentee={{ person.pk }}{% endif %}" data-form-drawer class="button button--primary">Score mentee</a>
+    {% elif scoring_terms %}
+        <details class="tracker-score-menu">
+            <summary class="button button--primary">Score mentee <i class="fi fi-rr-angle-small-down" aria-hidden="true"></i></summary>
+            <div>
+                <strong>Choose a term</strong>
+                {% for t in scoring_terms %}
+                    <a href="{% url 'evaluation_create' cohort.pk t.pk %}{% if person %}?mentee={{ person.pk }}{% endif %}" data-form-drawer>{{ t.name }}</a>
+                {% endfor %}
+            </div>
+        </details>
+    {% endif %}
+{% endpage_header %}
+<div class="tracker tracker-home">
+    <nav class="tracker-nav" aria-label="Mentee tracker">
+        <a href="{% querystring tab=None page=None %}#feedback" {% if tab == 'feedback' %}aria-current="page"{% endif %}>Scores &amp; feedback</a>
+        <a href="{% querystring tab='progress' page=None %}" {% if tab == 'progress' %}aria-current="page"{% endif %}>Progress</a>
+        {% if access.evaluate or access.configure %}
+            <a href="{% querystring tab='measures' page=None %}" {% if tab == 'measures' %}aria-current="page"{% endif %}>Measures</a>
+        {% endif %}
+    </nav>
+    <form method="get" class="tracker-filters">
+        {% if tab != 'feedback' %}<input type="hidden" name="tab" value="{{ tab }}">{% endif %}
+        {% include "core/tracker/filters.html" %}
+        <button class="button button--secondary" type="submit">Apply filters</button>
+        {% if term or person %}<a class="text-link" href="{% querystring term=None mentee=None page=None %}">Clear</a>{% endif %}
+    </form>
+    {% if not access.active %}
+        <p class="muted">Evaluations are paused while the cohort or a parent group is inactive.</p>
+    {% elif access.evaluate and not scoring_terms %}
+        <p class="muted">Scoring requires an eligible mentee and an active term with evaluation measures.</p>
+    {% endif %}
+    {% if tab == "progress" %}
+        {% include "core/tracker/progress.html" %}
+        {% if not records and not completion %}<p class="muted">Progress will appear after the first evaluation.</p>{% endif %}
+    {% elif tab == "measures" %}
+        {% include "core/tracker/measures.html" %}
+    {% else %}
+        {% include "core/tracker/sessions.html" %}
+    {% endif %}
+</div>
+{% endblock %}
+{% block page_scripts %}
+<script src="{% static 'js/components/tracker-menu.js' %}"></script>
+{% endblock %}

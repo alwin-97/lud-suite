@@ -4,13 +4,13 @@ from django.db import transaction
 from django.db.models import Q
 
 from core.forms.base import StyledModelForm
-from core.models import ACTIVE_COHORT_CHAIN_FILTER, Cohort, CohortMembership, CustomUser
+from core.models import ACTIVE_COHORT_CHAIN_FILTER, Application, Cohort, CohortMembership, CustomUser
 
 
 class AssignmentPicker(forms.CheckboxSelectMultiple):
-    """Program -> location -> cohort role picker.
+    """Location -> cohort role picker.
 
-    ``locations`` is built by the form: a list of dicts with program, name and
+    ``locations`` is built by the form: a list of dicts with name and
     cohorts (each with its role options). Every checkbox stays in the page, so
     choices made under one location survive switching to another; the
     static/js/components/assignment-picker.js script only shows one location
@@ -40,28 +40,16 @@ class AssignmentPicker(forms.CheckboxSelectMultiple):
             ]
             locations.append({**location, "cohorts": cohorts})
         context["widget"]["locations"] = locations
-        context["widget"]["programs"] = sorted({loc["program"] for loc in locations})
         context["widget"]["selected_count"] = len(selected)
         return context
 
 
-class PlatformUserForm(SetPasswordMixin, StyledModelForm):
+class AccountForm(SetPasswordMixin, StyledModelForm):
     password1, password2 = SetPasswordMixin.create_password_fields("New password", "Confirm password")
-    assignments = forms.MultipleChoiceField(
-        label="Cohort roles",
-        required=False,
-        widget=AssignmentPicker,
-        help_text=(
-            "Choose a program, then a location, then tick every role this person holds in "
-            "that location's cohorts. Only active programs and locations are offered."
-        ),
-    )
-
-    field_wrapper_classes = {"assignments": "form-field--full assignment-field"}
 
     class Meta:
         model = CustomUser
-        fields = ("first_name", "last_name", "email", "username", "password1", "password2", "is_active")
+        fields = ("first_name", "last_name", "email", "username", "grade", "school", "password1", "password2", "is_active")
         field_classes = {"username": UsernameField}
         help_texts = {
             "username": "Optional. Leave blank to use the email address as the username.",
@@ -79,71 +67,10 @@ class PlatformUserForm(SetPasswordMixin, StyledModelForm):
             if self.instance.has_usable_password() and self.instance.pk
             else "Leave both fields blank for Google sign-in only."
         )
-        current_cohort_ids = set()
-        if self.instance.pk:
-            self.initial["assignments"] = [
-                f"{cohort_id}:{role}"
-                for cohort_id, role in self.instance.cohort_memberships.filter(is_active=True).values_list(
-                    "cohort_id", "role"
-                )
-            ]
-            current_cohort_ids = {
-                int(value.split(":", 1)[0]) for value in self.initial["assignments"]
-            }
-
-        choices, locations = self._assignment_options(current_cohort_ids)
-        self.fields["assignments"].choices = choices
-        self.fields["assignments"].widget.locations = locations
-
-    @staticmethod
-    def _assignment_options(current_cohort_ids):
-        """Cohorts a role can be given in: the whole chain (program, location,
-        chapter, cohort) must be active. Cohorts the user already belongs to
-        stay listed so saving never silently drops them."""
-        cohorts = (
-            Cohort.objects.filter(
-                Q(**ACTIVE_COHORT_CHAIN_FILTER) | Q(pk__in=current_cohort_ids)
-            )
-            .select_related("chapter", "chapter__location", "chapter__location__program")
-            .order_by(
-                "chapter__location__program__name",
-                "chapter__location__name",
-                "chapter__name",
-                "-start_date",
-                "name",
-            )
-        )
-        choices = []
-        locations = {}
-        for cohort in cohorts:
-            location = cohort.chapter.location
-            entry = locations.setdefault(
-                location.pk,
-                {
-                    "key": location.pk,
-                    "program": location.program.name,
-                    "name": location.name,
-                    "cohorts": [],
-                },
-            )
-            roles = []
-            for role, role_label in CohortMembership.ROLE_CHOICES:
-                value = f"{cohort.pk}:{role}"
-                choices.append((value, f"{cohort.name} — {role_label}"))
-                roles.append({"value": value, "label": role_label})
-            entry["cohorts"].append(
-                {
-                    "id": cohort.pk,
-                    "name": cohort.name,
-                    "chapter": cohort.chapter.name,
-                    "dates": f"{cohort.start_date:%d %b %Y} – {cohort.end_date:%d %b %Y}",
-                    "active": cohort.is_active and cohort.chapter.is_active,
-                    "roles": roles,
-                }
-            )
-        return choices, list(locations.values())
 
     def clean_email(self):
+        if self.fields["email"].disabled:
+            return self.instance.email
         email = self.cleaned_data["email"].strip().lower()
         if len(email) > 150:
             raise forms.ValidationError("Email address cannot exceed 150 characters.")
@@ -155,6 +82,8 @@ class PlatformUserForm(SetPasswordMixin, StyledModelForm):
         return email
 
     def clean_username(self):
+        if self.fields["username"].disabled:
+            return self.instance.username
         username = self.cleaned_data["username"]
         if "username" not in self.data:
             username = self.instance.username
@@ -179,7 +108,6 @@ class PlatformUserForm(SetPasswordMixin, StyledModelForm):
     @transaction.atomic
     def save(self, commit=True):
         user = super().save(commit=False)
-        user.role = ""
         if self.cleaned_data["password1"]:
             self.set_password_and_save(user, commit=False)
         elif not user.pk:
@@ -189,6 +117,133 @@ class PlatformUserForm(SetPasswordMixin, StyledModelForm):
             return user
 
         user.save()
+        self.save_m2m()
+        return user
+
+
+class CentralUserForm(AccountForm):
+    applications = forms.ModelMultipleChoiceField(
+        queryset=Application.objects.filter(public=False), required=False,
+        widget=forms.CheckboxSelectMultiple, help_text="Public applications are available to everyone.",
+    )
+
+    class Meta(AccountForm.Meta):
+        fields = ("first_name", "last_name", "email", "username", "password1", "password2",
+                  "is_active", "role", "applications", "dreams_admin")
+        labels = {"role": "Platform role"}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["applications"].widget.attrs["class"] = "grant-options"
+        self.fields["dreams_admin"].help_text = "Includes access to DREAMS. Clear both checkboxes to revoke access."
+        if self.instance.pk:
+            self.initial["applications"] = list(self.instance.applications.values_list("pk", flat=True))
+            if self.actor == self.instance or self.instance.is_staff or self.instance.is_superuser:
+                self.fields["role"].disabled = True
+                self.fields["is_active"].disabled = True
+
+    @transaction.atomic
+    def save(self, commit=True):
+        user = super().save(commit=commit)
+        if commit:
+            apps = list(self.cleaned_data["applications"])
+            if user.dreams_admin:
+                apps.append(Application.objects.get(slug="dreams"))
+            user.applications.set(apps)
+        return user
+
+
+class PlatformUserForm(AccountForm):
+    assignments = forms.MultipleChoiceField(
+        label="Cohort roles",
+        required=False,
+        widget=AssignmentPicker,
+        help_text=(
+            "Choose a location, then tick every role this person holds in "
+            "that location's cohorts. Only active locations are offered."
+        ),
+    )
+
+    field_wrapper_classes = {"assignments": "form-field--full assignment-field"}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.actor and not self.actor.is_platform_admin:
+            self.fields.pop("is_active")
+            if self.instance.pk:
+                for name in ("username", "email", "first_name", "last_name", "password1", "password2"):
+                    self.fields[name].disabled = True
+                self.fields["password2"].help_text = "Credentials are managed by a platform administrator."
+        current_cohort_ids = set()
+        if self.instance.pk:
+            self.initial["assignments"] = [
+                f"{cohort_id}:{role}"
+                for cohort_id, role in self.instance.cohort_memberships.filter(is_active=True).values_list(
+                    "cohort_id", "role"
+                )
+            ]
+            current_cohort_ids = {
+                int(value.split(":", 1)[0]) for value in self.initial["assignments"]
+            }
+
+        choices, locations = self._assignment_options(current_cohort_ids)
+        self.fields["assignments"].choices = choices
+        self.fields["assignments"].widget.locations = locations
+
+    @staticmethod
+    def _assignment_options(current_cohort_ids):
+        """Cohorts a role can be given in: the whole chain (location,
+        chapter, cohort) must be active. Cohorts the user already belongs to
+        stay listed so saving never silently drops them."""
+        cohorts = (
+            Cohort.objects.filter(
+                Q(**ACTIVE_COHORT_CHAIN_FILTER) | Q(pk__in=current_cohort_ids)
+            )
+            .select_related("chapter", "chapter__location")
+            .order_by(
+                "chapter__location__name",
+                "chapter__name",
+                "-start_date",
+                "name",
+            )
+        )
+        choices = []
+        locations = {}
+        for cohort in cohorts:
+            location = cohort.chapter.location
+            entry = locations.setdefault(
+                location.pk,
+                {
+                    "key": location.pk,
+                    "name": location.name,
+                    "cohorts": [],
+                },
+            )
+            roles = []
+            for role, role_label in CohortMembership.ROLE_CHOICES:
+                value = f"{cohort.pk}:{role}"
+                choices.append((value, f"{cohort.name} — {role_label}"))
+                roles.append({"value": value, "label": role_label})
+            entry["cohorts"].append(
+                {
+                    "id": cohort.pk,
+                    "name": cohort.name,
+                    "chapter": cohort.chapter.name,
+                    "dates": f"{cohort.start_date:%d %b %Y} – {cohort.end_date:%d %b %Y}",
+                    "active": cohort.is_active and cohort.chapter.is_active,
+                    "roles": roles,
+                }
+            )
+        return choices, list(locations.values())
+
+    @transaction.atomic
+    def save(self, commit=True):
+        creating = not self.instance.pk
+        user = super().save(commit=commit)
+        if not commit:
+            return user
+        if creating:
+            user.applications.add(Application.objects.get(slug="dreams"))
         selected_assignments = {
             (int(value.split(":", 1)[0]), value.split(":", 1)[1])
             for value in self.cleaned_data["assignments"]

@@ -19,12 +19,11 @@ def add_months(start_date, months):
 
 
 # Filter applied to CohortMembership: the membership and everything above it
-# (cohort, chapter, location, program) must be active.
+# (cohort, chapter, location) must be active.
 ACTIVE_COHORT_CHAIN_FILTER = {
     "is_active": True,
     "chapter__is_active": True,
     "chapter__location__is_active": True,
-    "chapter__location__program__is_active": True,
 }
 
 ACTIVE_MEMBERSHIP_FILTER = {
@@ -32,7 +31,6 @@ ACTIVE_MEMBERSHIP_FILTER = {
     "cohort__is_active": True,
     "cohort__chapter__is_active": True,
     "cohort__chapter__location__is_active": True,
-    "cohort__chapter__location__program__is_active": True,
 }
 
 
@@ -40,6 +38,8 @@ class CustomUser(AbstractUser):
     """A person who can access the platform after being provisioned by an admin."""
 
     ADMIN = "admin"
+    grade = models.CharField(max_length=60, blank=True)
+    school = models.CharField(max_length=200, blank=True)
     ROLE_CHOICES = (
         ("", "Platform user"),
         (ADMIN, "Administrator"),
@@ -65,25 +65,22 @@ class CustomUser(AbstractUser):
             self.is_staff or self.is_superuser or self.role == self.ADMIN
         )
 
+    dreams_admin = models.BooleanField(default=False, verbose_name="DREAMS administrator")
+
     @property
     def is_authorized_user(self):
-        if not self.is_active:
-            return False
-        if self.is_platform_admin:
-            return True
-        return (
-            self.cohort_memberships.filter(**ACTIVE_MEMBERSHIP_FILTER).exists()
-            or self.scope_memberships.filter(is_active=True).filter(
-                models.Q(program__is_active=True)
-                | models.Q(location__is_active=True, location__program__is_active=True)
-                | models.Q(chapter__is_active=True, chapter__location__is_active=True,
-                           chapter__location__program__is_active=True)
-            ).exists()
+        return self.is_active
+
+    @property
+    def is_dreams_admin(self):
+        return self.is_platform_admin or (
+            self.is_active and self.dreams_admin and
+            self.applications.filter(slug="dreams", is_active=True).exists()
         )
 
     @property
     def active_role_codes(self):
-        if self.is_platform_admin:
+        if self.is_dreams_admin:
             return [self.ADMIN]
         return list(
             self.cohort_memberships.filter(**ACTIVE_MEMBERSHIP_FILTER)
@@ -96,72 +93,46 @@ class CustomUser(AbstractUser):
         return self.get_full_name() or self.email or self.username
 
 
-class Program(models.Model):
-    """A Let Us Dream programme (e.g. DREAMS).
-
-    A program owns its own tree of locations, chapters and cohorts, and sets how
-    long its cohorts run. Platform roles are global (CustomUser.role); cohort
-    roles are local to one cohort, and therefore to one program.
-    """
-
-    name = models.CharField(max_length=150, unique=True)
-    description = models.TextField(blank=True)
-    duration_months = models.PositiveSmallIntegerField(
-        default=36,
-        validators=[MinValueValidator(1)],
-        help_text="How long each cohort runs, in months. The cohort end date is calculated from this.",
-    )
+class Application(models.Model):
+    slug = models.SlugField(unique=True)
+    name = models.CharField(max_length=100)
+    description = models.CharField(max_length=300)
+    logo = models.URLField(blank=True)
+    url = models.CharField(max_length=500, unique=True)
+    external = models.BooleanField(default=True, verbose_name="External website")
+    public = models.BooleanField(default=False, verbose_name="Available to every signed-in user")
     is_active = models.BooleanField(default=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
+    order = models.PositiveIntegerField(default=10)
+    users = models.ManyToManyField(CustomUser, related_name="applications", blank=True)
 
     class Meta:
-        ordering = ("name",)
-
-    def save(self, *args, **kwargs):
-        previous = None
-        if self.pk:
-            previous = (
-                Program.objects.filter(pk=self.pk)
-                .values_list("duration_months", flat=True)
-                .first()
-            )
-        super().save(*args, **kwargs)
-        # Cohorts still on the calculated end date follow the new duration;
-        # cohorts with a manually chosen end date are left alone.
-        if previous is not None and previous != self.duration_months:
-            for cohort in Cohort.objects.filter(chapter__location__program=self):
-                if cohort.end_date == add_months(cohort.start_date, previous):
-                    Cohort.objects.filter(pk=cohort.pk).update(
-                        end_date=add_months(cohort.start_date, self.duration_months)
-                    )
+        ordering = ("order", "name")
 
     def __str__(self):
         return self.name
 
+    def allows(self, user):
+        return self.is_active and user.is_active and (
+            self.public or user.is_platform_admin or self.users.filter(pk=user.pk).exists()
+        )
+
+
+class DreamsSettings(models.Model):
+    duration_months = models.PositiveIntegerField(default=36, validators=[MinValueValidator(1)],
+        verbose_name="Default cohort length in months")
+
 
 class Location(models.Model):
-    program = models.ForeignKey(
-        Program,
-        on_delete=models.PROTECT,
-        related_name="locations",
-    )
-    name = models.CharField(max_length=150)
+    name = models.CharField(max_length=150, unique=True)
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ("name",)
-        constraints = [
-            models.UniqueConstraint(
-                fields=("program", "name"),
-                name="unique_location_name_per_program",
-            )
-        ]
 
     def __str__(self):
-        return f"{self.name} ({self.program.name})"
+        return self.name
 
 
 class Chapter(models.Model):
@@ -197,7 +168,7 @@ class Cohort(models.Model):
         related_name="cohorts",
     )
     start_date = models.DateField()
-    # Blank means "start_date plus the program's duration" (set in save()).
+    # Blank means "start_date plus the default duration" (set in save()).
     end_date = models.DateField(blank=True)
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -212,13 +183,9 @@ class Cohort(models.Model):
             )
         ]
 
-    @property
-    def program(self):
-        return self.chapter.location.program
-
     def save(self, *args, **kwargs):
         if not self.end_date:
-            self.end_date = add_months(self.start_date, self.program.duration_months)
+            self.end_date = add_months(self.start_date, DreamsSettings.objects.get_or_create(pk=1)[0].duration_months)
         super().save(*args, **kwargs)
 
     def __str__(self):
@@ -287,10 +254,9 @@ class CohortMembership(models.Model):
 
 
 class ScopeMembership(models.Model):
-    """Direct membership of a program, location or chapter; never inherited."""
+    """Direct membership of a location or chapter; never inherited."""
 
     user = models.ForeignKey(CustomUser, on_delete=models.CASCADE, related_name="scope_memberships")
-    program = models.ForeignKey(Program, null=True, blank=True, on_delete=models.CASCADE, related_name="memberships")
     location = models.ForeignKey(Location, null=True, blank=True, on_delete=models.CASCADE, related_name="memberships")
     chapter = models.ForeignKey(Chapter, null=True, blank=True, on_delete=models.CASCADE, related_name="memberships")
     role = models.CharField(max_length=30, choices=CohortMembership.ROLE_CHOICES)
@@ -301,27 +267,20 @@ class ScopeMembership(models.Model):
         constraints = [
             models.CheckConstraint(
                 condition=(
-                    models.Q(program__isnull=False, location__isnull=True, chapter__isnull=True)
-                    | models.Q(program__isnull=True, location__isnull=False, chapter__isnull=True)
-                    | models.Q(program__isnull=True, location__isnull=True, chapter__isnull=False)
+                    models.Q(location__isnull=False, chapter__isnull=True)
+                    | models.Q(location__isnull=True, chapter__isnull=False)
                 ),
                 name="membership_exactly_one_scope",
             ),
             *[
                 models.UniqueConstraint(fields=("user", scope, "role"), name=f"unique_user_{scope}_role")
-                for scope in ("program", "location", "chapter")
+                for scope in ("location", "chapter")
             ],
         ]
 
     @property
     def scope(self):
-        return self.program or self.location or self.chapter
-
-    @property
-    def program_name(self):
-        if self.program_id:
-            return self.program.name
-        return (self.location.program if self.location_id else self.chapter.location.program).name
+        return self.location or self.chapter
 
     @property
     def scope_label(self):
@@ -331,10 +290,8 @@ class ScopeMembership(models.Model):
     def is_effectively_active(self):
         if not self.is_active or not self.user.is_active:
             return False
-        if self.program_id:
-            return self.program.is_active
         location = self.location if self.location_id else self.chapter.location
-        return (location.is_active and location.program.is_active
+        return (location.is_active
                 and (not self.chapter_id or self.chapter.is_active))
 
     def __str__(self):
@@ -354,7 +311,6 @@ class ScopeResource(models.Model):
     resource_type = models.CharField(max_length=10, choices=RESOURCE_TYPES)
     file = models.FileField(storage=PrivateResourceStorage(), upload_to=resource_upload_path)
     original_name = models.CharField(max_length=255)
-    program = models.ForeignKey(Program, null=True, blank=True, on_delete=models.CASCADE, related_name="shared_resources")
     location = models.ForeignKey(Location, null=True, blank=True, on_delete=models.CASCADE, related_name="shared_resources")
     chapter = models.ForeignKey(Chapter, null=True, blank=True, on_delete=models.CASCADE, related_name="shared_resources")
     cohort = models.ForeignKey(Cohort, null=True, blank=True, on_delete=models.CASCADE, related_name="shared_resources")
@@ -366,15 +322,14 @@ class ScopeResource(models.Model):
         ordering = ("-created_at", "-pk")
         constraints = [models.CheckConstraint(
             condition=(
-                models.Q(program__isnull=False, location__isnull=True, chapter__isnull=True, cohort__isnull=True)
-                | models.Q(program__isnull=True, location__isnull=False, chapter__isnull=True, cohort__isnull=True)
-                | models.Q(program__isnull=True, location__isnull=True, chapter__isnull=False, cohort__isnull=True)
-                | models.Q(program__isnull=True, location__isnull=True, chapter__isnull=True, cohort__isnull=False)
+                models.Q(location__isnull=False, chapter__isnull=True, cohort__isnull=True)
+                | models.Q(location__isnull=True, chapter__isnull=False, cohort__isnull=True)
+                | models.Q(location__isnull=True, chapter__isnull=True, cohort__isnull=False)
             ), name="resource_exactly_one_scope")]
 
     @property
     def scope(self):
-        return self.program or self.location or self.chapter or self.cohort
+        return self.location or self.chapter or self.cohort
 
     @property
     def scope_type(self):
@@ -542,7 +497,7 @@ class ChangeHistory(models.Model):
     action = models.CharField(max_length=20, choices=Action.choices)
     entity_type = models.CharField(
         max_length=50,
-        help_text="e.g. Program, Location, Chapter, Cohort, Term, Resource, Member, User",
+        help_text="e.g. Location, Chapter, Cohort, Term, Resource, Member, User",
     )
     entity_id = models.PositiveIntegerField(null=True, blank=True)
     entity_name = models.CharField(max_length=255)
@@ -730,6 +685,10 @@ class UserActivityReport(models.Model):
         related_name="activity_reports",
         help_text="The participant whose activities are being reported.",
     )
+    role = models.CharField(
+        max_length=30, choices=CohortMembership.ROLE_CHOICES, blank=True,
+        help_text="Participant role when the report was prepared.",
+    )
     cohort = models.ForeignKey(
         Cohort,
         on_delete=models.CASCADE,
@@ -797,6 +756,16 @@ class UserActivityReport(models.Model):
         ordering = ("-report_date", "-created_at")
         verbose_name = "User activity report"
         verbose_name_plural = "User activity reports"
+
+    def save(self, *args, **kwargs):
+        # Also record the role for single-role reports created outside the form.
+        if self._state.adding and not self.role:
+            roles = list(CohortMembership.objects.filter(
+                user_id=self.user_id, cohort_id=self.cohort_id, **ACTIVE_MEMBERSHIP_FILTER
+            ).values_list("role", flat=True)[:2])
+            if len(roles) == 1:
+                self.role = roles[0]
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"{self.user} — {self.title} ({self.get_status_display()})"
@@ -1159,3 +1128,99 @@ def log_change(
     )
 
 
+
+
+class DefaultTerm(models.Model):
+    name = models.CharField(max_length=150, unique=True)
+    sequence = models.PositiveSmallIntegerField(default=1, unique=True, validators=[MinValueValidator(1)])
+    description = models.TextField(blank=True)
+    topics = models.TextField(blank=True, help_text="One topic per line. Each becomes a planned activity in the new cohort.")
+    is_active = models.BooleanField(default=True, verbose_name="Include in new cohorts")
+
+    class Meta:
+        ordering = ("sequence",)
+
+    @property
+    def topic_list(self):
+        return [line.strip() for line in self.topics.splitlines() if line.strip()]
+
+    def __str__(self):
+        return self.name
+
+
+class MeasureFields(models.Model):
+    name = models.CharField(max_length=150)
+    guidance = models.TextField(help_text="Enter one observation per line.")
+    sequence = models.PositiveIntegerField(default=1)
+    rating_1 = models.TextField("1 · Strongly disagree")
+    rating_2 = models.TextField("2 · Disagree")
+    rating_3 = models.TextField("3 · Neutral")
+    rating_4 = models.TextField("4 · Agree")
+    rating_5 = models.TextField("5 · Strongly agree")
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        abstract = True
+        ordering = ("sequence", "pk")
+
+    @property
+    def criteria(self):
+        return [getattr(self, f"rating_{n}") for n in range(1, 6)]
+
+    def __str__(self):
+        return self.name
+
+
+class EvaluationMeasure(MeasureFields):
+    term = models.ForeignKey(Term, on_delete=models.CASCADE, related_name="measures")
+
+    class Meta(MeasureFields.Meta):
+        constraints = [
+            models.UniqueConstraint(fields=["term", "name"], name="unique_measure_per_term"),
+        ]
+
+
+class DefaultMeasure(MeasureFields):
+    term = models.ForeignKey(DefaultTerm, on_delete=models.CASCADE, related_name="measures")
+
+    class Meta(MeasureFields.Meta):
+        constraints = [
+            models.UniqueConstraint(fields=["term", "name"], name="unique_default_measure_per_term"),
+        ]
+
+
+class MenteeEvaluation(models.Model):
+    MOODS = (
+        ("Negative", ("Sad", "Anxious", "Irritated", "Frustrated")),
+        ("Low energy", ("Indifferent", "Flat", "Okay")),
+        ("Neutral", ("Fatigued", "Bored", "Sluggish")),
+        ("Positive", ("Happy", "Content", "Confident", "Relaxed")),
+        ("High energy", ("Excited", "Energetic", "Restless", "Overactive")),
+    )
+    MOOD_CHOICES = [
+        (category, [(mood, f"{category} · {mood}") for mood in moods])
+        for category, moods in MOODS
+    ]
+    term = models.ForeignKey(Term, on_delete=models.PROTECT, related_name="evaluations")
+    mentee = models.ForeignKey(CustomUser, on_delete=models.PROTECT, related_name="evaluations")
+    mentor = models.ForeignKey(CustomUser, on_delete=models.PROTECT, related_name="evaluations_given")
+    activity = models.ForeignKey(CohortActivity, null=True, blank=True, on_delete=models.SET_NULL)
+    grade = models.CharField(max_length=60, blank=True)
+    school = models.CharField(max_length=200, blank=True)
+    session_type = models.CharField(max_length=12, choices=[("camp", "Summer Camp"), ("follow_up", "Follow-up")])
+    date = models.DateField(default=timezone.localdate)
+    topic = models.CharField("Theme / topic", max_length=250)
+    beginning_mood = models.CharField(max_length=30, choices=MOOD_CHOICES)
+    ending_mood = models.CharField(max_length=30, choices=MOOD_CHOICES)
+    # Freeze the rubric and observations as seen at the time of assessment.
+    ratings = models.JSONField()
+    remarks = models.TextField("Mentor remarks")
+    action_plan = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-date", "-pk")
+
+    @property
+    def average(self):
+        return sum(row["score"] for row in self.ratings) / len(self.ratings)

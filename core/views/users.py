@@ -12,7 +12,7 @@ from core.views.mixins import AdminCreateView, AdminUpdateView
 
 def platform_users():
     """Users managed on these pages: never platform admins or superusers."""
-    return CustomUser.objects.exclude(role=CustomUser.ADMIN).filter(is_superuser=False, is_staff=False)
+    return CustomUser.objects.filter(applications__slug="dreams").exclude(role=CustomUser.ADMIN).filter(is_superuser=False, is_staff=False)
 
 
 class PlatformUserListView(AdminRequiredMixin, ListView):
@@ -27,10 +27,9 @@ class PlatformUserListView(AdminRequiredMixin, ListView):
                     "cohort",
                     "cohort__chapter",
                     "cohort__chapter__location",
-                    "cohort__chapter__location__program",
                 ),
             ),
-            Prefetch("scope_memberships", queryset=ScopeMembership.objects.filter(is_active=True).select_related("program", "location__program", "chapter__location__program")),
+            Prefetch("scope_memberships", queryset=ScopeMembership.objects.filter(is_active=True).select_related("location", "chapter__location")),
         ).order_by("first_name", "last_name", "email")
 
 

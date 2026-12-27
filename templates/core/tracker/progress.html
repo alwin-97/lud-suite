@@ -1,0 +1,31 @@
+{% if records %}
+<section class="section-block">
+    <div class="section-heading"><h2>Progress{% if person %} · {{ person }}{% endif %}</h2></div>
+    <div class="tracker-grid">
+    {% for label, bars in charts %}
+        <article class="tracker-panel u-panel">
+            <h3>{{ label }}</h3>
+            {% for name, score in bars %}
+                <div class="tracker-bar">
+                    <span>{{ name }}</span>
+                    <progress aria-label="{{ name }}" max="5" value="{{ score }}"></progress>
+                    <strong>{{ score|floatformat:2 }}</strong>
+                </div>
+            {% endfor %}
+            {% if forloop.last %}<small class="muted">Mood categories range from 1 (negative) to 5 (high energy).</small>{% endif %}
+        </article>
+    {% endfor %}
+    </div>
+</section>
+{% endif %}
+{% if completion %}
+<section class="section-block">
+    <div class="section-heading"><h2>Mentor completion</h2></div>
+    <div class="tracker-panel u-panel">
+        <small class="muted">Assigned mentees evaluated at least once by their mentor within these filters.</small>
+        {% for mentor, done, total in completion %}
+            <div class="tracker-bar"><span>{{ mentor }}</span><progress aria-label="{{ mentor }}" value="{{ done }}" max="{{ total }}"></progress><strong>{{ done }} / {{ total }}</strong></div>
+        {% endfor %}
+    </div>
+</section>
+{% endif %}

@@ -2,7 +2,8 @@ from django import forms
 from django.utils import timezone
 
 from core.forms.base import StyledModelForm
-from core.models import Cohort, CohortActivity, Term, UserActivityReport
+from core.models import Cohort, CohortActivity, CohortMembership, Term, UserActivityReport
+from core.permissions import ROLE_AUDIENCES, audience_filter
 
 
 class UserActivityReportForm(StyledModelForm):
@@ -20,6 +21,7 @@ class UserActivityReportForm(StyledModelForm):
         model = UserActivityReport
         fields = (
             "cohort",
+            "role",
             "term",
             "activity",
             "title",
@@ -61,11 +63,19 @@ class UserActivityReportForm(StyledModelForm):
             ),
         }
 
-    def __init__(self, *args, target_user=None, allowed_ids=None, is_reviewer=False, **kwargs):
+    def __init__(self, *args, target_user=None, memberships=(), is_reviewer=False, **kwargs):
         super().__init__(*args, **kwargs)
         self.target_user = target_user
 
-        cohorts = Cohort.objects.filter(pk__in=allowed_ids or ())
+        self.memberships = list(memberships)
+        cohorts = Cohort.objects.filter(pk__in={m.cohort_id for m in self.memberships})
+        roles = {m.role for m in self.memberships}
+        choices = [(code, label) for code, label in CohortMembership.ROLE_CHOICES if code in roles]
+        if len(choices) == 1:
+            self.initial["role"] = choices[0][0]
+        else:
+            choices.insert(0, ("", "Select role"))
+        self.fields["role"].choices = choices
         self.fields["cohort"].queryset = cohorts
         if not self.initial.get("cohort") and cohorts.count() == 1:
             self.initial["cohort"] = cohorts.first().pk
@@ -77,7 +87,7 @@ class UserActivityReportForm(StyledModelForm):
             cohort__in=cohorts, is_active=True
         ).order_by("cohort", "sequence")
         self.fields["activity"].queryset = CohortActivity.objects.filter(
-            cohort__in=cohorts
+            audience_filter(self.memberships), cohort__in=cohorts
         ).order_by("cohort", "term__sequence", "sequence")
 
         # By default non-reviewers only see draft / submitted
@@ -90,6 +100,15 @@ class UserActivityReportForm(StyledModelForm):
     def clean(self):
         data = super().clean()
         activity, term = data.get("activity"), data.get("term")
+        cohort, role = data.get("cohort"), data.get("role")
+        if cohort:
+            choices = {m.role for m in self.memberships if m.cohort_id == cohort.pk}
+            if not role and len(choices) == 1:
+                role = data["role"] = next(iter(choices))
+            if role not in choices:
+                self.add_error("role", "Select an active role in this cohort.")
+            elif activity and activity.target_audience not in (CohortActivity.TargetAudience.ALL, ROLE_AUDIENCES[role]):
+                self.add_error("activity", "Select an activity for this role.")
         if activity and term and activity.term_id != term.pk:
             self.add_error("activity", "Select an activity from the selected term.")
         return data

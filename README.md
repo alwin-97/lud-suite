@@ -1,14 +1,13 @@
 # Let Us Dream Admin Platform
 
-This repository is the clean foundation for the new Let Us Dream platform. It
-currently contains only:
+The platform provides a shared login and application launcher. Features include
 
 - username or email and password sign-in for administrators and authorized platform users;
 - Google authentication for all pre-authorized platform users;
 - a protected administrator dashboard and configuration portal;
-- reusable locations, chapters, and three-year cohorts;
+- reusable locations, chapters, and cohorts with a configurable default length;
 - cohort terms with multi-format materials (documents, images, and external URLs);
-- shared images, videos and files at program, location, chapter and cohort levels;
+- shared images, videos and files at location, chapter and cohort levels;
 - resource upload/view drawers with role-based access, parent-level sharing, and audit history;
 - cohort-level Community Leader, Mentor, and Mentee role assignments;
 - participant workspace displaying active cohort terms, syllabus documents, and learning resources;
@@ -18,7 +17,7 @@ currently contains only:
 
 ## Local setup
 
-Shared resources uploaded at program, location, chapter and cohort levels are
+Shared resources uploaded at location, chapter and cohort levels are
 stored in `PRIVATE_RESOURCE_ROOT` (`private_resources/` by default). They are
 downloaded through authenticated views, including video range requests. Keep
 this directory outside public media/static hosting. Active members can read
@@ -47,9 +46,23 @@ Start the development server:
 python manage.py runserver
 ```
 
-The platform login is available at `/`, the authenticated dashboard at
-`/dashboard/`, application configuration at `/admin/configuration/`, user access
-management at `/admin/users/`, and Django administration at `/django-admin/`.
+Sign in at `/` to open the application launcher at `/home/`. Platform administrators
+manage accounts and grants at `/platform/users/` and applications at
+`/platform/applications/`. External destinations open in a new tab and manage
+their own authentication. Register each installed internal app using its own
+top-level route, such as `/events/`. Registration does not install application code.
+
+DREAMS opens at `/dreams/` with administration at `/dreams/dashboard/` and the
+member workspace at `/dreams/workspace/`. Use `/dreams/configuration/` to manage
+locations, chapters, cohorts and terms. Django administration remains at
+`/django-admin/`.
+
+To seed an empty development installation, run the following after migration.
+Save the generated credentials outside the repository.
+
+```bash
+(umask 077 && python manage.py seed_demo > "$HOME/lud-demo-logins.txt")
+```
 
 For deployed environments, set `DJANGO_SECRET_KEY`, `DJANGO_DEBUG=false`, and
 `DJANGO_ALLOWED_HOSTS` (a comma-separated host list). The defaults are intended
@@ -62,10 +75,12 @@ Administrators can set a username and password in **Users → Add user** or
 fields blank keeps an existing password unchanged. New users without a password
 can sign in with Google once the provider is configured in Django administration.
 
-Both methods require an active account and either administrator access or an
-active membership in an active program, location, chapter or cohort. Public
-signup is disabled. Administrators land on the dashboard and members in their
-workspace.
+Both methods require an active platform account. Public signup is disabled.
+Platform administrators can enter any enabled application. Other users need
+an explicit grant for restricted apps. DREAMS administrators can create shared
+accounts in `/dreams/users/`, which automatically grants DREAMS access.
+They manage education details and assignments locally. Changing credentials
+or granting access to other apps requires platform administration.
 
 ## Tests
 

@@ -1,14 +1,16 @@
 {% extends "layouts/base.html" %}
 {% load static nav %}
 
-{% block title_prefix %}Let Us Dream {% if user.is_platform_admin %}Admin{% else %}Workspace{% endif %}{% endblock %}
+{% block title_prefix %}Let Us Dream {% if portal %}Platform{% elif user.is_dreams_admin %}Admin{% else %}Workspace{% endif %}{% endblock %}
 
 {% block styles %}
     <link rel="stylesheet" href="{% static 'css/base.css' %}">
     <link rel="stylesheet" href="{% static 'css/shell.css' %}">
+    <link rel="stylesheet" href="{% static 'css/portal.css' %}">
     <link rel="stylesheet" href="{% static 'css/components.css' %}">
     <link rel="stylesheet" href="{% static 'css/footer.css' %}">
     <link rel="stylesheet" href="{% static 'css/utilities.css' %}">
+    <link rel="stylesheet" href="{% static 'css/pages/tracker.css' %}">
     {% block page_styles %}{% endblock %}
 {% endblock %}
 
@@ -30,19 +32,22 @@
 {% block body %}
     {% include "components/forms/drawer_shell.html" %}
     {% include "components/confirm_dialog.html" only %}
-    {% if user.is_platform_admin %}
-        {% include "components/shell/app_bar.html" with user=user csrf_token=csrf_token subtitle="Admin" home_url=home_url|default:"" only %}
+    {% if portal %}
+        {% url "launcher" as home_url %}
+        {% include "components/shell/app_bar.html" with user=user csrf_token=csrf_token subtitle="Platform" home_url=home_url hide_sidebar=True only %}
+    {% elif user.is_dreams_admin %}
+        {% include "components/shell/app_bar.html" with user=user csrf_token=csrf_token subtitle="DREAMS Admin" home_url=home_url|default:"" only %}
     {% else %}
         {% url 'workspace_home' as workspace_url %}
-        {% include "components/shell/app_bar.html" with user=user csrf_token=csrf_token subtitle="Workspace" home_url=workspace_url only %}
+        {% include "components/shell/app_bar.html" with user=user csrf_token=csrf_token subtitle="DREAMS" home_url=workspace_url only %}
     {% endif %}
 
     <div class="admin-shell">
-        {% admin_sidebar %}
+        {% if not portal %}{% admin_sidebar %}{% endif %}
 
         <div class="admin-main">
             <div class="admin-surface">
-                {% include "components/flash_messages.html" with messages=messages variant="admin" only %}
+                {% include "components/flash_messages.html" with messages=messages only %}
 
                 <main class="admin-content">
                     {% block page_content %}{% endblock %}
@@ -63,5 +68,6 @@
     <script src="{% static 'js/components/confirm.js' %}"></script>
     <script src="{% static 'js/components/searchable-select.js' %}"></script>
     <script src="{% static 'js/components/assignment-picker.js' %}"></script>
+    <script src="{% static 'js/components/ratings.js' %}"></script>
     {% block page_scripts %}{% endblock %}
 {% endblock %}

@@ -33,8 +33,24 @@
                                 </span>
                             </div>
                         </div>
+                        {% if mem.tracker_assigned %}
+                            {% if mem.scoring_terms %}
+                                <details class="score-chooser">
+                                    <summary class="button button--primary button--sm">Score mentee <i class="fi fi-rr-angle-small-down" aria-hidden="true"></i></summary>
+                                    <p class="muted">Choose the term for this session.</p>
+                                    {% for t in mem.scoring_terms %}
+                                        <a href="{% url 'evaluation_create' mem.cohort_id t.pk %}?mentee={{ mem.user.pk }}" data-form-drawer>{{ t.name }} <i class="fi fi-rr-arrow-right" aria-hidden="true"></i></a>
+                                    {% endfor %}
+                                </details>
+                            {% else %}
+                                <small class="muted">Scoring requires an active term with evaluation parameters.</small>
+                            {% endif %}
+                        {% endif %}
                         <div class="u-flex u-gap-0-5 u-border-top-1px-solid-line u-pt-0-75">
-                            <a href="{% url 'user_activity_report' mem.user.pk %}" class="u-flex-1 u-text-align-center button button--secondary button--sm">
+                            {% if mem.tracker_assigned %}
+                                <a href="{% url 'tracker' mem.cohort_id %}?mentee={{ mem.user.pk }}#feedback" class="button button--secondary button--sm">Scores &amp; feedback</a>
+                            {% endif %}
+                            <a href="{% url 'user_activity_report' mem.user.pk %}?cohort={{ mem.cohort_id }}&amp;role={{ mem.role }}" class="u-flex-1 u-text-align-center button button--secondary button--sm">
                                 <i class="fi fi-rr-eye" aria-hidden="true"></i> View Activity Report
                             </a>
                         </div>
@@ -79,7 +95,7 @@
                                 <span class="u-text-0-8 u-color-muted">
                                     {{ m.report_count }} report{{ m.report_count|pluralize }}
                                 </span>
-                                <a href="{% url 'user_activity_report' m.user.pk %}" class="button button--secondary button--sm">
+                                <a href="{% url 'user_activity_report' m.user.pk %}?cohort={{ m.cohort_id }}&amp;role={{ m.role }}" class="button button--secondary button--sm">
                                     Activity Report
                                 </a>
                             </div>
@@ -109,8 +125,9 @@
                                 <span class="role-chip">{{ m.task_count }} tasks</span>
                                 <span class="role-chip">{{ m.report_count }} reports</span>
                             </div>
-                            <div class="u-border-top-1px-solid-line u-pt-0-5">
-                                <a href="{% url 'user_activity_report' m.user.pk %}" class="u-width-100 u-text-align-center button button--secondary button--sm">
+                            <div class="u-stack u-gap-0-5 u-border-top-1px-solid-line u-pt-0-5">
+                                <a href="{% url 'tracker' m.cohort_id %}?mentee={{ m.user.pk }}#feedback" class="button button--secondary button--sm">Scores &amp; feedback</a>
+                                <a href="{% url 'user_activity_report' m.user.pk %}?cohort={{ m.cohort_id }}&amp;role={{ m.role }}" class="u-width-100 u-text-align-center button button--secondary button--sm">
                                     View Mentee Dossier
                                 </a>
                             </div>

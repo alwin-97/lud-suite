@@ -10,7 +10,6 @@ from core.models import (
     CustomUser,
     Location,
     MentorAssignment,
-    Program,
     QuestionResponse,
     RolePermission,
     TaskSubmission,
@@ -42,35 +41,37 @@ class CustomUserAdmin(UserAdmin):
 
     fieldsets = UserAdmin.fieldsets + (
         ("Platform access", {"fields": ("role",)}),
+        ("Education", {"fields": ("grade", "school")}),
     )
     add_fieldsets = UserAdmin.add_fieldsets + (
         ("Platform access", {"fields": ("email", "role")}),
+        ("Education", {"fields": ("grade", "school")}),
     )
-
-
-@admin.register(Program)
-class ProgramAdmin(admin.ModelAdmin):
-    list_display = ("name", "duration_months", "is_active")
-    list_filter = ("is_active",)
-    search_fields = ("name",)
 
 
 @admin.register(Location)
 class LocationAdmin(admin.ModelAdmin):
-    list_display = ("name", "program", "is_active")
-    list_filter = ("program", "is_active")
+    list_display = ("name", "is_active")
+    list_filter = ("is_active",)
     search_fields = ("name",)
 
 
 @admin.register(Chapter)
 class ChapterAdmin(admin.ModelAdmin):
     list_display = ("name", "location", "is_active")
-    list_filter = ("location__program", "location", "is_active")
+    list_filter = ("location", "is_active")
     search_fields = ("name", "location__name")
 
 
 @admin.register(Cohort)
 class CohortAdmin(admin.ModelAdmin):
+    def save_model(self, request, obj, form, change):
+        from core.services.cohort_defaults import apply_cohort_defaults
+
+        super().save_model(request, obj, form, change)
+        if not change:
+            apply_cohort_defaults(obj)
+
     list_display = ("name", "chapter", "start_date", "end_date", "is_active")
     list_filter = ("chapter", "is_active")
     search_fields = ("name", "chapter__name", "chapter__location__name")
@@ -127,8 +128,8 @@ class RolePermissionAdmin(admin.ModelAdmin):
 
 @admin.register(UserActivityReport)
 class UserActivityReportAdmin(admin.ModelAdmin):
-    list_display = ("title", "user", "cohort", "term", "status", "hours_spent", "report_date")
-    list_filter = ("status", "progress_status", "cohort")
+    list_display = ("title", "user", "cohort", "role", "term", "status", "hours_spent", "report_date")
+    list_filter = ("status", "progress_status", "cohort", "role")
     search_fields = ("title", "summary", "user__email", "user__first_name", "user__last_name")
 
 

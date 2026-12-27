@@ -1,0 +1,73 @@
+{% extends "layouts/admin.html" %}
+{% load ui %}
+{% block title %}{{ selected.name|default:cohort.name }} · Settings{% endblock %}
+{% block page_content %}
+{% page_header eyebrow=cohort.name title=selected.name|default:"Cohort settings" description="Changes stay in this cohort. Global defaults and previous evaluation scores remain unchanged." %}
+    {% if selected %}
+        <a href="{% url 'cohort_settings' cohort.pk %}" class="button button--secondary">All terms</a>
+        <a href="{% url 'cohort_term_detail' cohort.pk selected.pk %}" class="button button--secondary">View term</a>
+    {% else %}
+        <a href="{% url 'cohort_manage' cohort.pk %}" class="button button--secondary">Back to cohort</a>
+        <a href="{% url 'cohort_edit' cohort.pk %}" class="button button--secondary" data-form-drawer>Edit cohort</a>
+        <a href="{% url 'cohort_term_create' cohort.pk %}" class="button button--primary" data-form-drawer>Add term</a>
+    {% endif %}
+{% endpage_header %}
+<div class="tracker u-stack u-gap-0-75">
+    {% for term in terms %}
+    <article class="u-panel tracker-panel">
+        <div class="tracker-row">
+            <div>
+                <h3>{{ term.sequence }} · {{ term.name }} {% if not term.is_active %}<span class="role-chip">Inactive</span>{% endif %}</h3>
+                <small class="muted">{{ term.start_date|date:"d M Y"|default:"No start date" }} – {{ term.end_date|date:"d M Y"|default:"No end date" }}</small>
+            </div>
+            <div class="tracker-actions">
+                {% if not selected %}<a href="{% url 'term_settings' cohort.pk term.pk %}" class="text-link">Term settings</a>{% endif %}
+                <a href="{% url 'cohort_term_edit' cohort.pk term.pk %}" class="button button--secondary button--sm" data-form-drawer>Edit term</a>
+            </div>
+        </div>
+        {% if defaults %}
+        <details class="tracker-details">
+            <summary>Copy from global defaults</summary>
+            <p class="muted">Add missing topics and active parameters. Existing items with the same name are kept.</p>
+            <form class="tracker-actions" method="post" action="{% url 'term_copy_defaults' cohort.pk term.pk %}">
+                {% csrf_token %}
+                <select class="form-control" name="source" required aria-label="Default term for {{ term.name }}">
+                    <option value="">Choose a default term</option>
+                    {% for source in defaults %}<option value="{{ source.pk }}">{{ source.name }}</option>{% endfor %}
+                </select>
+                <button class="button button--secondary" type="submit">Copy missing items</button>
+            </form>
+        </details>
+        {% endif %}
+        <div class="tracker-details tracker-row">
+            <h3>Topics and activities</h3>
+            {% if term.is_active %}<a class="button button--secondary button--sm" href="{% url 'cohort_activity_create' cohort.pk %}?term={{ term.pk }}" data-form-drawer>Add topic</a>{% endif %}
+        </div>
+        {% for item in term.activities.all %}
+            <div class="tracker-row">
+                <p>{{ item.title }} · {{ item.get_status_display }}</p>
+                {% if term.is_active %}<a class="text-link" data-form-drawer href="{% url 'cohort_activity_edit' cohort.pk item.pk %}">Edit topic</a>{% endif %}
+            </div>
+        {% empty %}<p class="muted">No topics planned.</p>{% endfor %}
+        <a class="text-link" href="{% url 'cohort_timeline' cohort.pk %}">Manage timeline</a>
+        <div class="tracker-details tracker-row">
+            <h3>Evaluation parameters</h3>
+            <div class="tracker-actions">
+                <a class="button button--secondary button--sm" href="{% url 'measure_import' cohort.pk term.pk %}" data-form-drawer>Import measures</a>
+                <a class="button button--secondary button--sm" href="{% url 'measure_create' cohort.pk term.pk %}" data-form-drawer>Add parameter</a>
+            </div>
+        </div>
+        {% for m in term.measures.all %}
+            <div class="tracker-row tracker-details">
+                <details class="default-measure">
+                    <summary>{{ m.name }}{% if not m.is_active %} · Inactive{% endif %}</summary>
+                    <p>{{ m.guidance|linebreaksbr }}</p>
+                    <ol>{% for rating in m.criteria %}<li>{{ rating }}</li>{% endfor %}</ol>
+                </details>
+                <a class="text-link" data-form-drawer href="{% url 'measure_edit' cohort.pk term.pk m.pk %}">Edit parameter</a>
+            </div>
+        {% empty %}<p class="muted">No evaluation parameters yet.</p>{% endfor %}
+    </article>
+    {% empty %}<p class="muted">Add a term to customize topics and evaluation parameters.</p>{% endfor %}
+</div>
+{% endblock %}

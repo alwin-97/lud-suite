@@ -1,0 +1,97 @@
+{% extends "layouts/admin.html" %}
+{% load static ui %}
+{% block title %}DREAMS settings{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="{% static 'css/pages/dreams-settings.css' %}">{% endblock %}
+{% block page_content %}
+{% page_header eyebrow="Configuration" title="DREAMS settings" description="Set defaults for new cohorts. Existing cohorts keep their own settings." %}
+    <a class="button button--secondary" href="{% url 'cohort_list' %}">View cohorts</a>
+    <a class="button button--primary" href="{% url 'default_term_create' %}" data-form-drawer><i class="fi fi-rr-plus" aria-hidden="true"></i> Add default term</a>
+{% endpage_header %}
+<div class="dreams-settings">
+    <form method="post" class="duration-band">
+        {% csrf_token %}
+        <i class="fi fi-rr-calendar" aria-hidden="true"></i>
+        <div class="duration-label">
+            <label for="{{ form.duration_months.id_for_label }}">Default cohort length</label>
+            <p id="id_duration_months_helptext">Used when you leave the cohort end date blank.</p>
+        </div>
+        <div class="duration-controls">
+            <div>{{ form.duration_months }}<span>months</span></div>
+            <button class="button button--primary" type="submit">Save length</button>
+        </div>
+        {% if form.duration_months.errors %}<div class="field-error" id="id_duration_months_error">{{ form.duration_months.errors }}</div>{% endif %}
+    </form>
+    {% if terms %}
+    <div class="default-layout">
+        <nav class="default-nav" aria-label="Default terms">
+            <h2>Default terms <span class="default-count">{{ terms|length }}</span></h2>
+            <div class="default-links">
+                {% for item in terms %}
+                <a href="?term={{ item.pk }}" {% if term.pk == item.pk %}aria-current="page"{% endif %}>
+                    <span class="term-index">{{ item.sequence }}</span>
+                    <span>{{ item.name }}
+                        <small>{% if not item.is_active %}Excluded · {% endif %}{{ item.topic_list|length }} topic{{ item.topic_list|pluralize }} · {{ item.measures.all|length }} parameter{{ item.measures.all|length|pluralize }}</small>
+                    </span>
+                </a>
+                {% endfor %}
+            </div>
+            <p>Set term dates in each cohort.</p>
+        </nav>
+        <article class="default-detail" aria-labelledby="selected-term">
+            <header class="default-row">
+                <div class="default-actions">
+                    <h2 id="selected-term">{{ term.name }}</h2>
+                    <span class="default-status{% if not term.is_active %} is-excluded{% endif %}">{% if term.is_active %}Active{% else %}Excluded{% endif %}</span>
+                </div>
+                <div class="default-actions">
+                    <a class="button button--secondary button--sm" href="{% url 'default_term_edit' term.pk %}" data-form-drawer><i class="fi fi-rr-pencil" aria-hidden="true"></i> Edit term &amp; topics</a>
+                    <form method="post" action="{% url 'default_term_remove' term.pk %}" data-confirm="Remove {{ term.name }} and its topics and parameters from the defaults? Existing cohorts will keep their copies.">
+                        {% csrf_token %}<button class="icon-button remove-default" type="submit" aria-label="Remove term {{ term.name }}" title="Remove term"><i class="fi fi-rr-trash" aria-hidden="true"></i></button>
+                    </form>
+                </div>
+            </header>
+            {% if term.description %}<p class="default-description">{{ term.description|linebreaksbr }}</p>{% endif %}
+            <section class="default-topics">
+                <h3><i class="fi fi-rr-book-alt" aria-hidden="true"></i> Topics <span class="default-count">{{ term.topic_list|length }}</span></h3>
+                {% if term.topic_list %}
+                    <ol>{% for topic in term.topic_list %}<li>{{ topic }}</li>{% endfor %}</ol>
+                {% else %}
+                    <p>No topics yet. <a class="text-link" href="{% url 'default_term_edit' term.pk %}" data-form-drawer>Add topics</a> to plan activities for this term.</p>
+                {% endif %}
+            </section>
+            <section class="default-parameters">
+                <div class="default-row">
+                    <h3>Evaluation parameters <span class="default-count">{{ term.measures.all|length }}</span></h3>
+                    <a class="button button--secondary button--sm" href="{% url 'default_measure_create' term.pk %}" data-form-drawer><i class="fi fi-rr-plus" aria-hidden="true"></i> Add parameter</a>
+                </div>
+                {% if term.measures.all %}<p>Select a parameter to see its guidance and 1–5 rating scale.</p>{% endif %}
+                {% for m in term.measures.all %}
+                <div class="parameter-row">
+                    <details>
+                        <summary><i class="fi fi-rr-angle-small-down" aria-hidden="true"></i><span>{{ m.name }}{% if not m.is_active %} · Excluded{% endif %}</span></summary>
+                        <div class="rating-guide">
+                            <h4>What to observe</h4>
+                            <p>{{ m.guidance|linebreaksbr }}</p>
+                            <h4>Rating guide</h4>
+                            <ol>{% for rating in m.criteria %}<li><span>{{ forloop.counter }}</span>{{ rating }}</li>{% endfor %}</ol>
+                        </div>
+                    </details>
+                    <div class="default-actions">
+                        <a href="{% url 'default_measure_edit' term.pk m.pk %}" class="icon-button" data-form-drawer aria-label="Edit {{ m.name }}" title="Edit parameter"><i class="fi fi-rr-pencil" aria-hidden="true"></i></a>
+                        <form method="post" action="{% url 'default_measure_remove' term.pk m.pk %}" data-confirm="Remove {{ m.name }} from the defaults for {{ term.name }}?">
+                            {% csrf_token %}<button class="icon-button remove-default" type="submit" aria-label="Remove {{ m.name }}" title="Remove parameter"><i class="fi fi-rr-trash" aria-hidden="true"></i></button>
+                        </form>
+                    </div>
+                </div>
+                {% empty %}<p>Add a parameter to define what mentors rate on the 1–5 scale.</p>{% endfor %}
+            </section>
+        </article>
+    </div>
+    {% else %}
+        <div class="u-panel tracker-panel">
+            <h2>No default terms yet</h2>
+            <p>Choose “Add default term” to include topics and evaluation parameters in new cohorts.</p>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

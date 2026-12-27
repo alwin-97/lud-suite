@@ -1,0 +1,158 @@
+{
+  "1": [
+    {
+      "name": "Session Engagement",
+      "sequence": 1,
+      "guidance": "Joins discussions or group activities with enthusiasm\nIs consistently present and on time.\nEngages appropriately in team-based exercises or peer interaction.",
+      "rating_1": "Rarely present or disengaged; avoids participation; may disrupt sessions or display irritation.",
+      "rating_2": "Passive presence; minimal engagement; avoids eye contact or verbal input",
+      "rating_3": "Present and follows instructions; engages only when prompted.",
+      "rating_4": "Participates regularly and respectfully; shows interest in activities and discussions",
+      "rating_5": "Actively contributes, volunteers frequently, energizes the group through participation and enthusiasm."
+    },
+    {
+      "name": "Self-Awareness and Growth",
+      "sequence": 2,
+      "guidance": "Recognizes and articulates their own emotions and personal strengths.\nGrowth- Receptive to constructive feedback, shows signs of reflection.\nMotivation - Demonstrates effort in trying new strategies, skills, or behaviors when encouraged.",
+      "rating_1": "Shows no self-reflection; defensive or unaware of personal strengths/weaknesses; resists feedback.",
+      "rating_2": "Vaguely aware of self but avoids deeper reflection or improvement; rarely acts on guidance.",
+      "rating_3": "Acknowledges feedback and shows basic awareness but doesn’t actively apply it.",
+      "rating_4": "Understands own strengths/limitations; applies feedback with interest; shows openness to growth.",
+      "rating_5": "Proactively reflects, asks questions, and modifies behavior purposefully; visibly invested in self-improvement."
+    },
+    {
+      "name": "Emotional and Behavioral Regulation",
+      "sequence": 3,
+      "guidance": "Coping with Pressure – Handles stress and camp work when assigned to do so.\nAdaptability – Adjusts well to changes by displaying a growth mentality instead of succumbing to pressure.\nSelf-regulation- seeks help or support when needed, and talks to peers when overwhelmed (shows that mentees are aware of when and how to ask for support).",
+      "rating_1": "Displays emotional outbursts or shuts down; does not seek help when overwhelmed.",
+      "rating_2": "Struggles with frustration or changes; rarely communicates discomfort or needs.",
+      "rating_3": "Keeps emotions in check but doesn’t express or address stress; inconsistent help-seeking.",
+      "rating_4": "Communicates needs; adapts with mild support; uses self-regulation strategies when prompted",
+      "rating_5": "Independently manages emotions; adapts flexibly; seeks support early and appropriately."
+    },
+    {
+      "name": "Initiative and Responsibility",
+      "sequence": 4,
+      "guidance": "Takes initiative and shows responsibility by volunteering and suggesting ideas.\nInitiative Taking – Willing to step up proactively\nConsistency – Displays steady behavior and effort",
+      "rating_1": "Avoids responsibility; blames others or refuses tasks; forgets commitments.",
+      "rating_2": "Completes tasks only when told; shows little initiative or follow-through.",
+      "rating_3": "Meets minimum expectations; reliable but passive.",
+      "rating_4": "Takes initiative occasionally; follows through reliably; owns responsibilities.",
+      "rating_5": "Regularly initiates tasks, supports peers, leads by example; highly dependable and self-driven."
+    },
+    {
+      "name": "Mentorship and Reflection",
+      "sequence": 5,
+      "guidance": "Accepts compliments or encouragement from others without deflecting or dismissing them\nAttempts tasks or activities even when unsure, instead of avoiding them due to fear of failure\nResponds to mistakes or feedback without visible self-criticism or negative self-talk.",
+      "rating_1": "Rejects mentor feedback; avoids reflection.",
+      "rating_2": "Accepts feedback passively; reflects superficially or inconsistently.",
+      "rating_3": "Responds to feedback when prompted; engages in basic reflection.",
+      "rating_4": "Thoughtfully reflects and asks relevant questions.",
+      "rating_5": "Seeks mentor input proactively; shows deep insight in reflections; connects experiences to personal growth."
+    }
+  ],
+  "2": [
+    {
+      "name": "Receiving Feedback",
+      "sequence": 1,
+      "guidance": "Demonstrates openness to feedback – listens actively without defensiveness.\nApplies suggestions thoughtfully – shows willingness to reflect and implement.\nAsks for clarification when needed – seeks to understand before reacting.",
+      "rating_1": "Reacts defensively to suggestions; unwilling to listen or engage.",
+      "rating_2": "Sometimes listens to feedback but applies it inconsistently or with resistance.",
+      "rating_3": "Generally open to feedback; may need reminders to apply it.",
+      "rating_4": "Accepts feedback calmly, reflects, and applies it in practice",
+      "rating_5": "Seeks out feedback regularly and demonstrates thoughtful application and growth."
+    },
+    {
+      "name": "Help-Seeking Behavior",
+      "sequence": 2,
+      "guidance": "Recognizes when support is needed and acknowledges personal limitations.\nReaches out to mentors or peers for help, guidance, or clarification.\nIs open to receiving support without defensiveness or discomfort",
+      "rating_1": "Unaware of when to ask for help or resists doing so.",
+      "rating_2": "Hesitant to seek help; tends to wait until prompted",
+      "rating_3": "Seeks help with encouragement and guidance.",
+      "rating_4": "Recognizes when help is needed and seeks it appropriately",
+      "rating_5": "Proactively seeks support and encourages others to do the same."
+    },
+    {
+      "name": "Help Giving Behavior",
+      "sequence": 3,
+      "guidance": "Listens attentively when peers express challenges or concerns\nOffers assistance or encouragement when others are struggling.\nEngages in small acts of support that build a sense of trust and connection within the group.",
+      "rating_1": "Unaware of others’ need for help or unwilling to offer support",
+      "rating_2": "Notices when others are struggling but rarely offers help without being asked",
+      "rating_3": "Offers help when asked or prompted by others",
+      "rating_4": "Recognizes when someone needs support and offers help appropriately",
+      "rating_5": "Proactively offers support and creates a safe, encouraging environment for others to ask for help"
+    },
+    {
+      "name": "Respect",
+      "sequence": 4,
+      "guidance": "Communicates with courtesy – uses respectful language and tone with peers and mentors.\nListens without interrupting – shows patience and values others' perspectives.\nHonors boundaries and diversity – responds with empathy to differences and feedback.",
+      "rating_1": "Demonstrates disrespect through language or behavior.",
+      "rating_2": "Occasionally respectful; needs reminders to be courteous",
+      "rating_3": "Shows general respect in most interactions but may struggle with accepting differing views or active listening.",
+      "rating_4": "Consistently respectful in words, actions, and tone.",
+      "rating_5": "Models empathy, honors boundaries, and fosters inclusivity."
+    },
+    {
+      "name": "Accountability",
+      "sequence": 5,
+      "guidance": "Follows through on tasks – completes assigned responsibilities on time.\nTakes ownership of mistakes – admits errors and takes steps to improve.\nSupports group responsibility – holds self and team members accountable in shared work.",
+      "rating_1": "Avoids tasks or shifts blame; lacks follow-through.",
+      "rating_2": "Occasionally completes responsibilities but is inconsistent.",
+      "rating_3": "Meets most expectations with some guidance.",
+      "rating_4": "Takes responsibility seriously and completes tasks reliably.",
+      "rating_5": "Takes initiative, owns outcomes, and supports others’ accountability."
+    }
+  ],
+  "3": [
+    {
+      "name": "Collaborative Conflict Navigation",
+      "sequence": 1,
+      "guidance": "Engages all group members, doesn't dominate or exclude\nHandles minor disagreements constructively, i.e., listens, adjusts tone, and avoids escalation.\nShares responsibilities fairly and helps others finish tasks when needed.",
+      "rating_1": "Struggles to work with others, avoids conflict or reacts negatively.",
+      "rating_2": "Minimal collaboration, passive or resistant during disagreements.",
+      "rating_3": "Participates in group tasks, may need support during conflicts.",
+      "rating_4": "Resolves issues calmly, builds rapport, values peer input.",
+      "rating_5": "Builds trust, mediates conflict constructively, promotes team harmony."
+    },
+    {
+      "name": "Decision Making and Teamwork",
+      "sequence": 2,
+      "guidance": "Assesses situations and chooses between alternatives logically.\nTakes initiative in finding solutions to group or self-problems.\nHandles confusion or challenge calmly, asks for clarity instead of withdrawing.",
+      "rating_1": "Avoids decision-making, often confused or dependent on others.",
+      "rating_2": "Hesitant in choices, needs considerable support to decide.",
+      "rating_3": "Makes basic decisions, may overlook implications, accepts feedback.",
+      "rating_4": "Shows thoughtful consideration of options, reflects before acting.",
+      "rating_5": "Confidently makes sound decisions, offers solutions, learns from past errors."
+    },
+    {
+      "name": "Time and Mood Management",
+      "sequence": 3,
+      "guidance": "Allocates time wisely within the group, balancing personal responsibilities with shared tasks and supporting peers when needed.\nActively participates in rotating micro-tasks such as timekeeping, group leadership, or managing materials, contributing to balanced group engagement.\nReceives or offers positive peer recognition for meaningful contributions, demonstrating harmony, motivation, and companionship within the group.",
+      "rating_1": "Frequently  distracted, or withdrawn; mood appears dull or irritable and avoids tasks",
+      "rating_2": "Energy or mood fluctuates without a clear cause; needs regular prompting.",
+      "rating_3": "Stays moderately engaged; emotional tone is steady; may need occasional nudges to stay on task.",
+      "rating_4": "Maintains good time discipline and adjusts well to the pace of activities.",
+      "rating_5": "Manages routine tasks, occasional delays, and mild procrastination."
+    },
+    {
+      "name": "Value-Based Action",
+      "sequence": 4,
+      "guidance": "Expresses thoughts genuinely, even when different from the group.\nRespects others' space and opinions, avoiding mockery, peer pressure, and manipulation.\nShow basic integrity by owning up when they make a mistake or need help.",
+      "rating_1": "Unclear about personal values, easily swayed by peer pressure.",
+      "rating_2": "Aware of some values but inconsistently applies them.",
+      "rating_3": "Demonstrates basic alignment with values, still building confidence.",
+      "rating_4": "Shows ethical behavior and leads with consistency in actions.",
+      "rating_5": "Embodies personal and group values, inspires the others in the group."
+    },
+    {
+      "name": "Relationship Mapping",
+      "sequence": 5,
+      "guidance": "Understands group dynamics and forms teams or pairs based on how peers work best together\nKnows who to approach for specific tasks and directs others to the right person when needed\nNotices when someone is isolated or disconnected and takes small steps to include or engage them.",
+      "rating_1": "Is unaware of group dynamics; does not consider how people work together when assigning or joining tasks.",
+      "rating_2": "Occasionally notices group dynamics but tends to prioritize convenience or personal preference when engaging with peers.",
+      "rating_3": "Aware of how peers interact; makes basic efforts to group or engage with others in a way that supports smoother collaboration",
+      "rating_4": "Thoughtfully considers working styles and group dynamics when organizing, delegating, or participating in tasks.",
+      "rating_5": "Proactively uses insight into relationships and peer dynamics to strengthen collaboration, resolve subtle tensions, and guide team energy effectively."
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{% load static %}
+<a class="launch-card launch-{{ slug }}" {% if available %}href="{{ url }}" {% if external %}target="_blank" rel="noopener noreferrer"{% endif %}{% else %}aria-disabled="true"{% endif %}>
+    <span class="launch-icon">
+        {% if logo %}
+            <img src="{{ logo }}" alt="" referrerpolicy="no-referrer">
+        {% else %}
+            <img src="{% static 'images/' %}launch-{% if slug == 'website' or slug == 'conference' or slug == 'dreams' or slug == 'users' %}{{ slug }}{% else %}application{% endif %}.svg" alt="">
+        {% endif %}
+    </span>
+    <h2>{{ name }}</h2>
+    <p>{{ description }}</p>
+    <strong>
+        {% if not active %}Inactive{% elif not available %}Access required{% elif external %}Visit site <span aria-hidden="true">↗</span>{% else %}Open <span aria-hidden="true">→</span>{% endif %}
+    </strong>
+</a>

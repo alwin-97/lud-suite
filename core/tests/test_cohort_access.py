@@ -37,9 +37,9 @@ class CohortAccessTests(PlatformTestCase):
         self.assert_work_denied(403)
 
     def test_inactive_parent_revokes_access(self):
-        program = self.cohort.chapter.location.program
-        program.is_active = False
-        program.save()
+        location = self.cohort.chapter.location
+        location.is_active = False
+        location.save()
         self.assert_work_denied(403)
         url = reverse("user_activity_report", args=[self.member.pk])
         self.assertEqual(self.client.get(url).status_code, 403)

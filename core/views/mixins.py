@@ -56,14 +56,14 @@ class AdminFormMixin(AdminRequiredMixin, DrawerFormMixin):
     success_message = ""
 
     def supports_members(self):
-        return self.model._meta.model_name in {"program", "location", "chapter", "cohort"}
+        return self.model._meta.model_name in {"location", "chapter", "cohort"}
 
     def get_members_form(self):
         if not hasattr(self, "members_form"):
             from core.forms.memberships import ResourceMembersForm
             self.members_form = ResourceMembersForm(
                 self.request.POST if self.request.method == "POST" and self.request.POST.get("members_present") == "1" else None,
-                prefix="members", scope=getattr(self, "object", None),
+                prefix="members", actor=self.request.user, scope=getattr(self, "object", None),
             )
         return self.members_form
 
@@ -176,7 +176,7 @@ class AdminDeleteView(AdminRequiredMixin, DeleteView):
         verbose = self.model._meta.verbose_name
         from core.models import ChangeHistory, log_change
         audit_details = {}
-        if self.model._meta.model_name in {"program", "location", "chapter", "cohort"}:
+        if self.model._meta.model_name in {"location", "chapter", "cohort"}:
             from core.services.audit import scope_ids
             audit_details = {"scope_ids": scope_ids(self.object)}
         try:

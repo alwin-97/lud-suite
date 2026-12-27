@@ -1,0 +1,32 @@
+<section class="section-block">
+    <div class="section-heading tracker-row">
+        <h2>Evaluation measures</h2>
+        {% if access.configure %}<a href="{% url 'tracker_import' cohort.pk %}" data-form-drawer class="button button--secondary">Import across terms</a>{% endif %}
+    </div>
+    <div class="u-stack u-gap-0-75">
+    {% for t in terms %}
+        <article class="u-panel tracker-panel">
+            <div class="tracker-row">
+                <div><h3>{{ t.name }}</h3><small class="muted">{{ t.rubric|length }} measure{{ t.rubric|pluralize }}{% if not t.is_active %} · Inactive{% endif %}</small></div>
+                <div class="tracker-actions">
+                    {% if access.configure %}
+                        <a href="{% url 'measure_import' cohort.pk t.pk %}" data-form-drawer class="button button--secondary button--sm">Import measures</a>
+                        <a href="{% url 'measure_create' cohort.pk t.pk %}" data-form-drawer class="button button--secondary button--sm">Add measure</a>
+                    {% endif %}
+                </div>
+            </div>
+            {% if not t.rubric %}<p class="muted">No measures configured yet.{% if access.configure %} Import a DREAMS year or copy another cohort’s term to get started.{% endif %}</p>{% endif %}
+            {% for m in t.rubric %}
+                <details class="tracker-details">
+                    <summary>{{ m.name }}{% if not m.is_active %} · Inactive{% endif %}</summary>
+                    <p>{{ m.guidance|linebreaksbr }}</p>
+                    <ol>{% for criterion in m.criteria %}<li>{{ criterion }}</li>{% endfor %}</ol>
+                    {% if access.configure %}<a href="{% url 'measure_edit' cohort.pk t.pk m.pk %}" data-form-drawer class="text-link">Edit measure</a>{% endif %}
+                </details>
+            {% endfor %}
+        </article>
+    {% empty %}
+        <p class="muted">No terms available. {% if access.configure %}<a class="text-link" data-form-drawer href="{% url 'cohort_term_create' cohort.pk %}">Add a term</a>{% endif %}</p>
+    {% endfor %}
+    </div>
+</section>

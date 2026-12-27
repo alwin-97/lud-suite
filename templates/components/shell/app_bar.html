@@ -4,5 +4,16 @@
         <i class="fi fi-rr-menu-burger" aria-hidden="true"></i>
     </button>{% endif %}
     {% include "components/brand_mark.html" with variant="app-bar" href=home_url|default:dashboard_url subtitle=subtitle only %}
+    {% load nav %}
+    <details class="app-picker">
+        <summary class="icon-button" aria-label="Switch applications"><span></span></summary>
+        <nav aria-label="Applications">
+            <a href="{% url 'launcher' %}">Application launcher</a>
+            {% launcher_apps user as apps %}
+            {% for app in apps %}{% if app.available %}
+                <a href="{{ app.url }}" {% if app.external %}target="_blank" rel="noopener noreferrer"{% endif %}>{{ app.name }} {% if app.external %}↗{% endif %}</a>
+            {% endif %}{% endfor %}
+        </nav>
+    </details>
     {% include "components/shell/account_menu.html" with user=user csrf_token=csrf_token only %}
 </header>

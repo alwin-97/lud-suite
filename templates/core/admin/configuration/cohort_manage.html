@@ -6,11 +6,17 @@
 {% block vendor_scripts %}{% include "components/vendor/datatables.html#scripts" %}{% endblock %}
 
 {% block page_content %}
-{% with program=cohort.chapter.location.program %}
-{% page_header eyebrow="Manage cohort" title=cohort.name description=program.name|add:" · "|add:cohort.chapter.name|add:" · "|add:cohort.chapter.location.name %}
-    <a href="{% url 'cohort_list' %}" class="button button--secondary"><i class="fi fi-rr-arrow-left" aria-hidden="true"></i> All cohorts</a>
+{% with location=cohort.chapter.location %}
+{% page_header eyebrow="Manage cohort" title=cohort.name description=cohort.chapter.name|add:" · "|add:cohort.chapter.location.name %}
+    {% if user.is_dreams_admin %}
+        <a href="{% url 'cohort_list' %}" class="button button--secondary"><i class="fi fi-rr-arrow-left" aria-hidden="true"></i> All cohorts</a>
+    {% else %}
+        <a href="{% url 'workspace_home' %}#cohort-{{ cohort.pk }}" class="button button--secondary">My workspace</a>
+    {% endif %}
     <a href="{% url 'cohort_timeline' cohort.pk %}" class="button button--secondary"><i class="fi fi-rr-time-forward" aria-hidden="true"></i> Activity timeline</a>
-    {% if user.is_platform_admin %}<a href="{% url 'cohort_edit' cohort.pk %}" data-form-drawer class="button button--secondary"><i class="fi fi-rr-pencil" aria-hidden="true"></i> Edit cohort</a>{% endif %}
+    {% if user.is_dreams_admin %}<a href="{% url 'cohort_edit' cohort.pk %}" data-form-drawer class="button button--secondary"><i class="fi fi-rr-pencil" aria-hidden="true"></i> Edit cohort</a>{% endif %}
+    <a href="{% url 'tracker' cohort.pk %}" class="button button--primary">Mentee tracker</a>
+    {% if user.is_dreams_admin %}{% include "core/tracker/status.html" %}{% endif %}
 {% endpage_header %}
 {% if cohort.description %}<p class="muted">{{ cohort.description }}</p>{% endif %}
 
@@ -24,9 +30,8 @@
 <p>
     {% status_badge cohort.is_active %}
     Runs {{ cohort.start_date|date:"d M Y" }} to {{ cohort.end_date|date:"d M Y" }}
-    ({{ program.duration_months }} months).
-    {% if not cohort.is_active or not cohort.chapter.is_active or not cohort.chapter.location.is_active or not program.is_active %}
-        <span class="muted">This cohort, its chapter, location or program is inactive, so members cannot sign in through it.</span>
+    {% if not cohort.is_active or not cohort.chapter.is_active or not cohort.chapter.location.is_active %}
+        <span class="muted">This cohort, its chapter, or location is inactive. Member access is paused.</span>
     {% endif %}
 </p>
 {% endwith %}
@@ -38,14 +43,16 @@
 {% has_perm "members" "update" cohort as can_update_member %}
 {% has_perm "members" "delete" cohort as can_delete_member %}
 
-<section class="section-block">
+<section class="section-block" id="terms">
     <div class="section-heading">
         <div>
             <p class="eyebrow">Curriculum &amp; Schedule</p>
             <h2>Cohort Terms</h2>
+            {% if can_update_term %}<small class="muted">Active terms appear in members’ workspaces in sequence order.</small>{% endif %}
         </div>
         {% if can_create_term %}
             <div class="page-heading-actions">
+                {% if user.is_dreams_admin %}<a href="{% url 'cohort_settings' cohort.pk %}" class="button button--secondary">Cohort settings</a>{% endif %}
                 <a href="{% url 'cohort_term_create' cohort.pk %}" data-form-drawer class="button button--primary"><i class="fi fi-rr-plus" aria-hidden="true"></i> Add term</a>
             </div>
         {% endif %}
@@ -73,18 +80,18 @@
                     {% endif %}
                     <div class="term-resource-badges">
                         <span class="cell-note">
-                            <i class="fi fi-rr-folder" aria-hidden="true"></i> {{ term.resources.count }} resource{{ term.resources.count|pluralize }}
+                            <i class="fi fi-rr-folder" aria-hidden="true"></i> {{ term.resource_count }} resource{{ term.resource_count|pluralize }}
                         </span>
                     </div>
                     <div class="term-card-actions">
-                        <a href="{% url 'cohort_term_detail' cohort.pk term.pk %}" class="button button--secondary button--sm"><i class="fi fi-rr-folder-open" aria-hidden="true"></i> View &amp; Manage</a>
+                        <a href="{% url 'cohort_term_detail' cohort.pk term.pk %}" class="button button--secondary button--sm"><i class="fi fi-rr-folder-open" aria-hidden="true"></i> View term</a>
                         {% if can_update_term %}
                             <a href="{% url 'cohort_term_edit' cohort.pk term.pk %}" data-form-drawer class="button button--secondary button--sm"><i class="fi fi-rr-pencil" aria-hidden="true"></i> Edit</a>
                         {% endif %}
                         {% if can_delete_term %}
                             <form method="post" action="{% url 'cohort_term_delete' cohort.pk term.pk %}" data-confirm="Delete this term and all attached resources?" class="u-inline">
                                 {% csrf_token %}
-                                <button type="submit" class="text-button text-button--danger" title="Delete term"><i class="fi fi-rr-trash" aria-hidden="true"></i></button>
+                                <button type="submit" class="text-button text-button--danger" title="Delete term" aria-label="Delete {{ term.name }}"><i class="fi fi-rr-trash" aria-hidden="true"></i></button>
                             </form>
                         {% endif %}
                     </div>
@@ -120,7 +127,7 @@
                     <td><span class="role-chip">{{ membership.get_role_display }}</span></td>
                     <td>{% status_badge membership.is_active %}</td>
                     <td class="table-actions">
-                        <a href="{% url 'user_activity_report' membership.user.pk %}?cohort={{ cohort.pk }}" class="text-button" title="View &amp; Prepare Activity Report"><i class="fi fi-rr-document-signed" aria-hidden="true"></i> Activity Report</a>
+                        {% if membership.is_active %}<a href="{% url 'user_activity_report' membership.user.pk %}?cohort={{ cohort.pk }}&amp;role={{ membership.role }}" class="text-button" title="View &amp; Prepare Activity Report"><i class="fi fi-rr-document-signed" aria-hidden="true"></i> Activity Report</a>{% endif %}
                         {% if can_update_member %}
                             <a href="{% url 'cohort_member_reallocate' cohort.pk membership.pk %}" data-form-drawer class="text-button" title="Reallocate role or cohort"><i class="fi fi-rr-user-arrows-swap" aria-hidden="true"></i> Reallocate</a>
                             <form method="post" action="{% url 'cohort_member_toggle' cohort.pk membership.pk %}">
@@ -182,7 +189,7 @@
                         {% endif %}
                     </div>
                     <div class="u-row-center u-gap-0-75">
-                        <a href="{% url 'user_activity_report' assignment.mentee.pk %}?cohort={{ cohort.pk }}" class="button button--secondary button--sm">
+                        <a href="{% url 'user_activity_report' assignment.mentee.pk %}?cohort={{ cohort.pk }}&amp;role=mentee" class="button button--secondary button--sm">
                             <i class="fi fi-rr-document-signed" aria-hidden="true"></i> Mentee Report
                         </a>
                         {% if can_update_member %}

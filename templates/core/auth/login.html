@@ -17,7 +17,7 @@
         <div>
             <h1 id="welcome-title">One community. Shared progress.</h1>
             <p class="intro-copy">
-                Access your cohorts, learning materials and activity reports in one place.
+                Sign in once to access your Let Us Dream applications.
             </p>
         </div>
     </section>
@@ -35,7 +35,7 @@
                 {% endif %}
             </p>
 
-            {% include "components/flash_messages.html" with messages=messages variant="auth" only %}
+            {% include "components/flash_messages.html" with messages=messages only %}
 
             {% if google_login_enabled %}
                 <p class="preferred-label">Recommended sign-in</p>

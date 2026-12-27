@@ -1,0 +1,56 @@
+.term-detail {
+    overflow-wrap: anywhere;
+}
+
+.term-overview {
+    margin-top: 1rem;
+}
+
+.term-overview,
+.term-empty {
+    padding: 1rem 1.25rem;
+}
+
+.term-overview p,
+.term-empty p {
+    margin-bottom: 0;
+}
+
+.term-empty p {
+    margin-top: 0;
+}
+
+.term-detail .section-heading {
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+
+.term-resource-group + .term-resource-group {
+    margin-top: 1.5rem;
+}
+
+.term-resource-group h3 {
+    margin: 0 0 0.75rem;
+    font-size: 1rem;
+}
+
+.term-image-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+}
+
+.term-detail .u-row-between > *,
+.term-detail .u-row-center > * {
+    min-width: 0;
+}
+
+.term-detail .resources-list .card > :last-child {
+    margin-left: auto;
+}
+
+.term-detail .resources-list .u-width-42px {
+    flex-shrink: 0;
+}
+
+.term-detail .button {
+    max-width: 100%;
+}

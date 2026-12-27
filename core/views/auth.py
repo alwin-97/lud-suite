@@ -13,10 +13,6 @@ from django.views.decorators.http import require_POST
 LOGIN_TEMPLATE = "core/auth/login.html"
 
 
-def _destination_for(user):
-    return "admin_dashboard" if user.is_platform_admin else "workspace_home"
-
-
 def _password_login_redirect():
     return redirect(f"{reverse('login')}?method=password")
 
@@ -24,7 +20,7 @@ def _password_login_redirect():
 @sensitive_post_parameters("password")
 def login_view(request):
     if request.user.is_authenticated and request.user.is_authorized_user:
-        return redirect(_destination_for(request.user))
+        return redirect("launcher")
 
     if request.user.is_authenticated:
         logout(request)
@@ -50,7 +46,7 @@ def login_view(request):
             return _password_login_redirect()
 
         login(request, user)
-        return redirect(_destination_for(user))
+        return redirect("launcher")
 
     google_login_enabled = bool(
         get_social_adapter(request).list_apps(request, provider="google")
@@ -65,7 +61,7 @@ def login_view(request):
 @login_required
 def role_redirect_view(request):
     if request.user.is_authorized_user:
-        return redirect(_destination_for(request.user))
+        return redirect("launcher")
 
     logout(request)
     messages.error(request, "Your account has not been provisioned for access.")

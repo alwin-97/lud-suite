@@ -1,7 +1,7 @@
 from django.urls import reverse
 from django.db import IntegrityError, transaction
 
-from core.models import Chapter, ChangeHistory, Cohort, CohortMembership, CustomUser, Location, Program, ScopeMembership
+from core.models import Chapter, ChangeHistory, Cohort, CohortMembership, CustomUser, Location, ScopeMembership
 from core.tests.base import PlatformTestCase
 
 
@@ -10,12 +10,11 @@ class ResourceMembershipTests(PlatformTestCase):
         super().setUp()
         self.client.force_login(self.admin)
         self.location, self.chapter, self.cohort = self.create_cohort()
-        self.person = CustomUser.objects.create_user(username="existing@example.com", email="existing@example.com")
+        self.person = self.create_dreams_user(username="existing@example.com", email="existing@example.com")
 
     def resources(self):
         return (
-            ("program", Program, {"name": "New program"}),
-            ("location", Location, {"name": "New location", "program": self.location.program_id}),
+            ("location", Location, {"name": "New location"}),
             ("chapter", Chapter, {"name": "New chapter", "location": self.location.pk}),
             ("cohort", Cohort, {"name": "New cohort", "chapter": self.chapter.pk, "start_date": "2027-01-01"}),
         )
@@ -70,12 +69,12 @@ class ResourceMembershipTests(PlatformTestCase):
     def test_invalid_new_people_saves_neither_resource_nor_users(self):
         for text in ("invalid-email", "new@example.com\nNEW@example.com", "existing@example.com", "new@example.com, " + "x" * 151):
             with self.subTest(text=text):
-                response = self.client.post(reverse("program_create"), {
+                response = self.client.post(reverse("location_create"), {
                     "name": "Invalid", **self.member_data(**{"members-new_people": text}),
                 }, HTTP_X_FORM_DRAWER="true")
                 self.assertEqual(response.status_code, 200)
                 self.assertIn("new_people", response.context["members_form"].errors)
-                self.assertFalse(Program.objects.filter(name="Invalid").exists())
+                self.assertFalse(Location.objects.filter(name="Invalid").exists())
                 self.assertFalse(CustomUser.objects.filter(email="new@example.com").exists())
 
     def test_invalid_resource_retains_member_input(self):
@@ -89,22 +88,22 @@ class ResourceMembershipTests(PlatformTestCase):
     def test_inactive_accounts_require_explicit_reactivation(self):
         self.person.is_active = False
         self.person.save()
-        url = reverse("program_create")
+        url = reverse("location_create")
         data = {"name": "Inactive member", "is_active": "on", **self.member_data(**{"members-users": [self.person.pk]})}
         self.client.post(url, data)
         self.person.refresh_from_db()
-        self.assertFalse(self.person.is_authorized_user)
-        program = Program.objects.get(name="Inactive member")
-        self.client.post(reverse("program_edit", args=[program.pk]), {**data, "members-reactivate_accounts": "on"})
+        self.assertFalse(self.person.scope_memberships.get().is_effectively_active)
+        location = Location.objects.get(name="Inactive member")
+        self.client.post(reverse("location_edit", args=[location.pk]), {**data, "members-reactivate_accounts": "on"})
         self.person.refresh_from_db()
         self.assertTrue(self.person.is_active)
         self.assertTrue(self.person.is_authorized_user)
         self.assertTrue(ChangeHistory.objects.filter(entity_type="User", action="activate", entity_id=self.person.pk).exists())
 
     def test_cannot_change_another_resources_membership(self):
-        membership = ScopeMembership.objects.create(user=self.person, program=self.location.program, role="mentee")
+        membership = ScopeMembership.objects.create(user=self.person, chapter=self.chapter, role="mentee")
         response = self.client.post(reverse("location_edit", args=[self.location.pk]), {
-            "name": self.location.name, "program": self.location.program_id,
+            "name": self.location.name,
             **self.member_data(**{"members-active_memberships": [membership.pk]}),
         })
         self.assertIn("active_memberships", response.context["members_form"].errors)
@@ -115,15 +114,15 @@ class ResourceMembershipTests(PlatformTestCase):
         with self.assertRaises(IntegrityError), transaction.atomic():
             ScopeMembership.objects.create(user=self.person, role="mentee")
         with self.assertRaises(IntegrityError), transaction.atomic():
-            ScopeMembership.objects.create(user=self.person, role="mentee", program=self.location.program, location=self.location)
+            ScopeMembership.objects.create(user=self.person, role="mentee", chapter=self.chapter, location=self.location)
 
     def test_parent_membership_does_not_grant_cohort_permissions(self):
         from core.permissions import has_role_permission
-        ScopeMembership.objects.create(user=self.person, program=self.location.program, role="community_leader")
+        ScopeMembership.objects.create(user=self.person, chapter=self.chapter, role="community_leader")
         self.assertTrue(self.person.is_authorized_user)
         self.assertFalse(has_role_permission(self.person, "members", "create", cohort=self.cohort))
         self.client.force_login(self.person)
-        self.assertEqual(self.client.get(reverse("program_create")).status_code, 403)
+        self.assertEqual(self.client.get(reverse("location_create")).status_code, 403)
         self.assertEqual(self.client.get(reverse("workspace_home")).status_code, 200)
 
     def test_user_account_changes_are_audited_without_losing_memberships(self):
@@ -155,17 +154,17 @@ class ResourceMembershipTests(PlatformTestCase):
     def test_parent_deactivation_blocks_scope_only_access(self):
         ScopeMembership.objects.create(user=self.person, chapter=self.chapter, role="mentee")
         self.assertTrue(self.person.is_authorized_user)
-        for scope in (self.location.program, self.location, self.chapter):
+        for scope in (self.location, self.chapter):
             scope.is_active = False
             scope.save()
-            self.assertFalse(self.person.is_authorized_user)
+            self.assertFalse(self.person.scope_memberships.get().is_effectively_active)
             scope.is_active = True
             scope.save()
             self.assertTrue(self.person.is_authorized_user)
 
     def test_user_history_stays_linked_after_email_changes(self):
-        self.client.post(reverse("program_create"), {
-            "name": "History program", "is_active": "on",
+        self.client.post(reverse("location_create"), {
+            "name": "History location", "is_active": "on",
             **self.member_data(**{"members-users": [self.person.pk]}),
         })
         self.client.post(reverse("platform_user_edit", args=[self.person.pk]), {
@@ -173,7 +172,7 @@ class ResourceMembershipTests(PlatformTestCase):
         })
         response = self.client.get(reverse("audit_log"), {"user": self.person.pk})
         self.assertContains(response, f'name="user" value="{self.person.pk}"')
-        self.assertContains(response, "History program")
+        self.assertContains(response, "History location")
         self.assertContains(response, "changed@example.com")
         self.assertTrue(all(change.details.get("user_id") == self.person.pk or
                             (change.entity_type == "User" and change.entity_id == self.person.pk)

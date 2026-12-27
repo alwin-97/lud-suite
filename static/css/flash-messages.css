@@ -1,38 +1,76 @@
-[data-flash-message] {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
+.toast-stack {
+    position: fixed;
+    z-index: 1100;
+    right: max(1rem, env(safe-area-inset-right));
+    bottom: max(1rem, env(safe-area-inset-bottom));
+    display: grid;
     gap: 0.75rem;
+    width: min(24rem, calc(100% - 2rem));
+    max-height: calc(100dvh - 2rem);
+    overflow-y: auto;
+    pointer-events: none;
+    padding: 1rem;
+    margin: -1rem;
+    box-sizing: content-box;
 }
 
-[data-flash-message] > span {
+.notification-toast {
+    --toast-accent: var(--blue);
+    --toast-tint: var(--blue-soft);
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.75rem 0.625rem 0.75rem 1rem;
+    border-radius: 1rem;
+    background: var(--surface);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    box-shadow: 0 3px 14px rgb(16 42 30 / 16%);
+    font-size: 0.94rem;
+    line-height: 1.45;
     min-width: 0;
-    overflow-wrap: anywhere;
 }
+
+.notification-toast--success { --toast-accent: var(--green); --toast-tint: var(--green-faint); }
+.notification-toast--warning { --toast-accent: var(--warning); --toast-tint: var(--warning-soft); }
+.notification-toast--error { --toast-accent: var(--danger); --toast-tint: var(--danger-soft); }
+
+.notification-toast > .fi {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 2.375rem;
+    height: 2.375rem;
+    border-radius: 50%;
+    background: var(--toast-tint);
+    color: var(--toast-accent);
+    font-size: 1.375rem;
+}
+
+.notification-toast > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 
 .flash-dismiss {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    width: 1.75rem;
-    height: 1.75rem;
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 2.5rem;
+    height: 2.5rem;
     padding: 0;
     border: 0;
     border-radius: 50%;
-    color: inherit;
+    color: var(--muted);
     background: transparent;
-    font: inherit;
-    font-size: 1.4rem;
-    line-height: 1;
+    font-size: 1.125rem;
     cursor: pointer;
 }
 
-.flash-dismiss:hover {
-    background: var(--hover);
-}
+.flash-dismiss:hover { background: var(--hover); }
+.flash-dismiss:focus-visible { outline: 2px solid currentColor; }
 
-.flash-dismiss:focus-visible {
-    outline: 2px solid currentColor;
-    outline-offset: 2px;
+@media (prefers-reduced-motion: no-preference) {
+    .notification-toast { animation: toast-enter 180ms ease-out; }
+    @keyframes toast-enter {
+        from { opacity: 0; transform: translateY(8px); }
+    }
 }

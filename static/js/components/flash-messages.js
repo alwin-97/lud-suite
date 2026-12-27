@@ -1,16 +1,17 @@
-// Dismiss individual alerts and remove the empty container's spacing.
 (function () {
-    document.addEventListener('click', function (event) {
-        var button = event.target.closest('[data-dismiss-message]');
-        if (!button) return;
+    function initialize(root) {
+        root.querySelectorAll('[data-flash-message]').forEach(function (toast) {
+            const stack = toast.parentElement;
+            function dismiss() {
+                clearTimeout(timer);
+                toast.remove();
+                if (!stack.childElementCount) stack.remove();
+            }
+            const timer = setTimeout(dismiss, 10000);
+            toast.querySelector('[data-dismiss-message]').addEventListener('click', dismiss);
+        });
+    }
 
-        var message = button.closest('[data-flash-message]');
-        if (!message) return;
-
-        var container = message.parentElement;
-        message.remove();
-        if (!container.querySelector('[data-flash-message]')) {
-            container.remove();
-        }
-    });
+    initialize(document);
+    document.addEventListener('drawer:rendered', event => initialize(event.target));
 })();

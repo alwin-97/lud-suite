@@ -3,15 +3,15 @@ from pathlib import Path
 from django.db.models import Q
 
 from core.models import (
-    ACTIVE_MEMBERSHIP_FILTER, Chapter, ChangeHistory, Cohort, Location, Program,
+    ACTIVE_MEMBERSHIP_FILTER, Chapter, ChangeHistory, Cohort, Location,
     RolePermission, ScopeResource, log_change,
 )
 from core.permissions import DEFAULT_ROLE_PERMISSIONS
 from core.services.audit import scope_ids
 
-SCOPE_MODELS = {"program": Program, "location": Location, "chapter": Chapter, "cohort": Cohort}
-RESOURCE_RELATED = ("program", "location__program", "chapter__location__program",
-                    "cohort__chapter__location__program", "uploaded_by")
+SCOPE_MODELS = {"location": Location, "chapter": Chapter, "cohort": Cohort}
+RESOURCE_RELATED = ("location", "chapter__location",
+                    "cohort__chapter__location", "uploaded_by")
 
 
 def scope_key(scope):
@@ -28,9 +28,6 @@ def scope_chain(scope):
     if kind == "chapter":
         scope = scope.location
         result.append(scope)
-        kind = "location"
-    if kind == "location":
-        result.append(scope.program)
     return result
 
 
@@ -44,7 +41,7 @@ class ResourceAccess:
 
     def __init__(self, user):
         self.user = user
-        self.admin = bool(user.is_authenticated and user.is_active and user.is_platform_admin)
+        self.admin = bool(user.is_authenticated and user.is_active and user.is_dreams_admin)
         self.direct = {}
         self.readable = {}
         self.rules = {}
@@ -52,12 +49,12 @@ class ResourceAccess:
             return
         self.rules = {rule.role: rule for rule in RolePermission.objects.filter(resource="resources")}
         memberships = user.scope_memberships.filter(is_active=True).select_related(
-            "user", "program", "location__program", "chapter__location__program"
+            "user", "location", "chapter__location"
         )
         assignments = [(m.scope, m.role) for m in memberships if m.is_effectively_active]
         assignments += [(m.cohort, m.role) for m in user.cohort_memberships.filter(
             **ACTIVE_MEMBERSHIP_FILTER
-        ).select_related("cohort__chapter__location__program")]
+        ).select_related("cohort__chapter__location")]
         for scope, role in assignments:
             self.direct.setdefault(scope_key(scope), {"scope": scope, "roles": set()})["roles"].add(role)
             if self.role_allows(role, "read"):
@@ -82,7 +79,7 @@ class ResourceAccess:
         if self.admin:
             result = []
             for kind, model in SCOPE_MODELS.items():
-                relation = {"location": "program", "chapter": "location__program", "cohort": "chapter__location__program"}.get(kind)
+                relation = {"chapter": "location", "cohort": "chapter__location"}.get(kind)
                 queryset = model.objects.all()
                 result.extend(queryset.select_related(relation) if relation else queryset)
         elif action == "read":

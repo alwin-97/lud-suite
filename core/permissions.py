@@ -62,7 +62,7 @@ def has_role_permission(user, resource, action, cohort=None):
     on `resource` ('terms', 'resources', 'activities', 'members', 'cohorts', 'audit_log')."""
     if not user or not user.is_authenticated or not user.is_active:
         return False
-    if getattr(user, "is_platform_admin", False):
+    if getattr(user, "is_dreams_admin", False):
         return True
 
     if cohort is not None:
@@ -72,27 +72,20 @@ def has_role_permission(user, resource, action, cohort=None):
     else:
         roles = user.active_role_codes if not callable(user.active_role_codes) else user.active_role_codes()
 
-    if not roles:
-        return False
+    return bool(roles_with_permission(roles, resource, action))
 
-    pure_action = action.replace("can_", "")
-    field_name = f"can_{pure_action}"
 
-    db_perms = {
-        (perm.role, perm.resource): getattr(perm, field_name, False)
+def roles_with_permission(roles, resource, action):
+    """Apply overrides to each role before combining their permissions."""
+    action = action.removeprefix("can_")
+    overrides = {
+        perm.role: getattr(perm, f"can_{action}", False)
         for perm in RolePermission.objects.filter(role__in=roles, resource=resource)
     }
-
-    for role in roles:
-        if (role, resource) in db_perms:
-            if db_perms[(role, resource)]:
-                return True
-        else:
-            default = DEFAULT_ROLE_PERMISSIONS.get(role, {}).get(resource, {}).get(pure_action, False)
-            if default:
-                return True
-
-    return False
+    return {
+        role for role in roles
+        if overrides.get(role, DEFAULT_ROLE_PERMISSIONS.get(role, {}).get(resource, {}).get(action, False))
+    }
 
 
 ROLE_AUDIENCES = {
@@ -111,6 +104,26 @@ def audience_filter(memberships):
             CohortActivity.TargetAudience.ALL, ROLE_AUDIENCES[membership.role],
         ])
     return result
+
+
+def visible_terms(user, cohort):
+    """Only term managers can preview inactive terms."""
+    terms = cohort.terms.all()
+    if not has_role_permission(user, "terms", "read", cohort):
+        return terms.none()
+    if has_role_permission(user, "terms", "update", cohort):
+        return terms
+    return terms.filter(is_active=True)
+
+
+def visible_activities(user, cohort):
+    activities = cohort.activities.all()
+    if not has_role_permission(user, "activities", "read", cohort):
+        return activities.none()
+    if has_role_permission(user, "activities", "update", cohort):
+        return activities
+    memberships = user.cohort_memberships.filter(cohort=cohort, **ACTIVE_MEMBERSHIP_FILTER)
+    return activities.filter(audience_filter(memberships), term__is_active=True)
 
 
 def visible_work(user, cohort, queryset, *, submitting=False):
@@ -166,7 +179,7 @@ def can_user_view_member_data(viewer_user, target_user, cohort=None):
     """
     if not viewer_user or not getattr(viewer_user, "is_authenticated", False):
         return False
-    if getattr(viewer_user, "is_platform_admin", False):
+    if getattr(viewer_user, "is_dreams_admin", False):
         return True
     if viewer_user.pk == target_user.pk:
         return True
@@ -209,27 +222,55 @@ def can_user_view_member_data(viewer_user, target_user, cohort=None):
     return False
 
 
-def report_cohort_ids(user, target_user, action="read"):
-    """Require both the relationship and the action permission in the same cohort."""
-    if not user.is_authenticated or not user.is_active:
-        return set()
+def report_memberships(user, target_user, action="read"):
+    """Keep the participant's role paired with its cohort for every report action."""
     memberships = target_user.cohort_memberships.filter(**ACTIVE_MEMBERSHIP_FILTER)
-    if user.is_platform_admin:
-        return set(target_user.cohort_memberships.filter(is_active=True).values_list("cohort_id", flat=True))
+    if not user.is_authenticated or not user.is_active or not target_user.is_active:
+        return memberships.none()
+    if user.is_dreams_admin:
+        return memberships
     if user == target_user and action == "delete":
-        return set()
-    return {
-        cid for cid in memberships.order_by().values_list("cohort_id", flat=True).distinct()
-        if can_user_view_member_data(user, target_user, cohort=cid)
-        and has_role_permission(user, "reports", action, cohort=cid)
-    }
+        return memberships.none()
+
+    permitted = roles_with_permission(dict(CohortMembership.ROLE_CHOICES), "reports", action)
+    if user == target_user:
+        return memberships.filter(role__in=permitted)
+
+    viewer_roles = {}
+    for cid, role in user.cohort_memberships.filter(
+        **ACTIVE_MEMBERSHIP_FILTER, role__in=permitted, cohort_id__in=memberships.values("cohort_id")
+    ).values_list("cohort_id", "role"):
+        viewer_roles.setdefault(cid, set()).add(role)
+
+    allowed = Q(pk__in=[])
+    for cid, roles in viewer_roles.items():
+        if CohortMembership.COMMUNITY_LEADER in roles:
+            allowed |= Q(cohort_id=cid)
+        elif CohortMembership.SENIOR_MEMBER in roles:
+            allowed |= Q(cohort_id=cid, role__in=[CohortMembership.MENTOR, CohortMembership.MENTEE])
+        elif CohortMembership.MENTOR in roles and target_user.pk in get_mentor_assigned_mentee_ids(user, cid):
+            allowed |= Q(cohort_id=cid, role=CohortMembership.MENTEE)
+    return memberships.filter(allowed)
 
 
-def can_manage_user_activity_report(user, target_user, action="read", cohort=None):
-    if getattr(user, "is_platform_admin", False):
-        return True
-    allowed = report_cohort_ids(user, target_user, action)
-    return bool(allowed) if cohort is None else getattr(cohort, "pk", cohort) in allowed
+def report_cohort_ids(user, target_user, action="read"):
+    return set(report_memberships(user, target_user, action).values_list("cohort_id", flat=True))
+
+
+def reports_for_memberships(target_user, memberships):
+    scope = Q(pk__in=[])
+    for membership in memberships:
+        scope |= Q(cohort_id=membership.cohort_id, role=membership.role)
+    return target_user.activity_reports.filter(scope)
+
+
+def can_manage_user_activity_report(user, target_user, action="read", cohort=None, role=None):
+    memberships = report_memberships(user, target_user, action)
+    if cohort is not None:
+        memberships = memberships.filter(cohort=cohort)
+    if role is not None:
+        memberships = memberships.filter(role=role)
+    return memberships.exists()
 
 
 def check_access(request, *, admin_only=False, required_roles=()):
@@ -238,7 +279,7 @@ def check_access(request, *, admin_only=False, required_roles=()):
     user = request.user
     if not user.is_authenticated:
         return redirect_to_login(request.get_full_path())
-    if admin_only and not user.is_platform_admin:
+    if admin_only and not user.is_dreams_admin:
         raise PermissionDenied
     if required_roles:
         role_codes = user.active_role_codes() if callable(user.active_role_codes) else user.active_role_codes

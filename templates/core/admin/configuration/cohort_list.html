@@ -6,22 +6,31 @@
 {% block vendor_scripts %}{% include "components/vendor/datatables.html#scripts" %}{% endblock %}
 
 {% block page_content %}
-{% page_header eyebrow="Configuration" title="Cohorts" description="Set a start and end date for each cohort; the end date defaults to the program's cohort length." %}
-    {% include "components/table_filters.html" with table_id="cohorts-table" fields="Program,Location,Chapter,Status" only %}
+{% page_header eyebrow="Configuration" title="Cohorts" description="Set a start and end date for each cohort; the end date defaults to the default cohort length." %}
+    {% include "components/table_filters.html" with table_id="cohorts-table" fields="Location,Chapter,Status" only %}
     <a href="{% url 'cohort_create' %}" data-form-drawer class="button button--primary"><i class="fi fi-rr-plus" aria-hidden="true"></i> Add cohort</a>
 {% endpage_header %}
 
 {% data_table id="cohorts-table" empty="No cohorts yet." %}
-    <thead><tr><th>Name</th><th>Program</th><th>Chapter</th><th>Duration</th><th>Users</th><th>Status</th><th class="actions-column">Actions</th></tr></thead>
+    <thead><tr><th>Name</th><th>Chapter</th><th>Duration</th><th>Users</th><th>Terms</th><th>Status</th><th class="actions-column">Actions</th></tr></thead>
     <tbody>
         {% for cohort in cohorts %}
-            <tr data-filter-status="{% if cohort.is_active %}Active{% else %}Inactive{% endif %}" data-filter-program="{{ cohort.chapter.location.program.name }}" data-filter-location="{{ cohort.chapter.location }}" data-filter-chapter="{{ cohort.chapter }}">
-                <td><strong>{{ cohort.name }}</strong>{% if cohort.description %}<span class="cell-note">{{ cohort.description }}</span>{% endif %}</td>
-                <td>{{ cohort.chapter.location.program.name }}</td>
+            <tr data-filter-status="{% if cohort.is_active %}Active{% else %}Inactive{% endif %}" data-filter-location="{{ cohort.chapter.location }}" data-filter-chapter="{{ cohort.chapter }}">
+                <td>
+                    <strong>{{ cohort.name }}</strong>
+                    {% if cohort.description %}<span class="cell-note">{{ cohort.description }}</span>{% endif %}
+                    <a href="{% url 'cohort_observations' cohort.pk %}" class="text-link observation-link" data-form-drawer aria-label="Mentor observations for {{ cohort.name }}">
+                        <i class="fi fi-rr-document-signed" aria-hidden="true"></i> Mentor observations
+                    </a>
+                </td>
                 <td>{% include "components/cell_stack.html" with primary=cohort.chapter.name note=cohort.chapter.location.name only %}</td>
                 <td data-order="{{ cohort.start_date|date:'Y-m-d' }}">{% with start=cohort.start_date|date:"d M Y" end=cohort.end_date|date:"d M Y" %}{% include "components/cell_stack.html" with primary=start note="to "|add:end only %}{% endwith %}</td>
                 <td>{{ cohort.user_count }}</td>
-                <td>{% status_badge cohort.is_active %}</td>
+                <td data-order="{{ cohort.term_count }}">
+                    <a class="text-link" href="{% url 'cohort_manage' cohort.pk %}#terms">Manage terms ({{ cohort.term_count }})</a>
+                    <a class="text-link" href="{% url 'tracker' cohort.pk %}">Mentee tracker</a>
+                </td>
+                <td>{% status_badge cohort.is_active %}{% include "core/tracker/status.html" with listing=True %}</td>
                 {% url 'cohort_manage' cohort.pk as manage_url %}{% url 'scope_resources' 'cohort' cohort.pk as resources_url %}{% url 'cohort_detail' cohort.pk as view_url %}{% url 'cohort_edit' cohort.pk as edit_url %}{% url 'cohort_delete' cohort.pk as delete_url %}
                 {% row_actions edit_url delete_url view_url=view_url resources_url=resources_url confirm="Delete this cohort and all of its role assignments?" manage_url=manage_url %}
             </tr>

@@ -11,9 +11,6 @@ def scope_ids(scope):
     if kind == "chapter":
         scope = scope.location
         result["location"] = scope.pk
-        kind = "location"
-    if kind == "location":
-        result["program"] = scope.program_id
     return result
 
 

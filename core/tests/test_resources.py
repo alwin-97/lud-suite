@@ -6,7 +6,7 @@ from django.db import IntegrityError, transaction
 from django.test import override_settings
 from django.urls import resolve, reverse
 
-from core.models import Chapter, ChangeHistory, Cohort, CohortMembership, CustomUser, Location, Program, RolePermission, ScopeMembership, ScopeResource
+from core.models import Chapter, ChangeHistory, Cohort, CohortMembership, CustomUser, Location, RolePermission, ScopeMembership, ScopeResource
 from core.services.resources import ResourceAccess, add_resource, scope_key
 from core.tests.base import PlatformTestCase
 
@@ -21,11 +21,10 @@ class ResourceLibraryTests(PlatformTestCase):
         self.addCleanup(self.settings_override.disable)
         self.client.force_login(self.admin)
         self.location, self.chapter, self.cohort = self.create_cohort()
-        self.program = self.location.program
         self.member = self.create_member(cohort=self.cohort)
 
     def scopes(self):
-        return (self.program, self.location, self.chapter, self.cohort)
+        return (self.location, self.chapter, self.cohort)
 
     def collection(self, scope):
         return reverse("scope_resources", args=[scope._meta.model_name, scope.pk])
@@ -47,22 +46,22 @@ class ResourceLibraryTests(PlatformTestCase):
         for scope in self.scopes():
             self.assertContains(self.client.get(self.collection(scope)), "Welcome")
         response = self.client.get(reverse("resource_library"))
-        self.assertEqual(response.context["resource_page"].paginator.count, 4)
+        self.assertEqual(response.context["resource_page"].paginator.count, 3)
 
     def test_classifies_images_videos_and_other_files(self):
-        self.client.post(self.collection(self.program), {"files": [self.upload("photo.png"), self.upload("video.mp4"), self.upload("notes.html")]})
-        self.assertEqual(set(self.program.shared_resources.values_list("resource_type", flat=True)), {"image", "video", "file"})
-        response = self.client.get(self.collection(self.program))
+        self.client.post(self.collection(self.location), {"files": [self.upload("photo.png"), self.upload("video.mp4"), self.upload("notes.html")]})
+        self.assertEqual(set(self.location.shared_resources.values_list("resource_type", flat=True)), {"image", "video", "file"})
+        response = self.client.get(self.collection(self.location))
         self.assertContains(response, "<video ")
         self.assertContains(response, 'loading="lazy"')
-        file = self.program.shared_resources.get(resource_type="file")
+        file = self.location.shared_resources.get(resource_type="file")
         response = self.client.get(reverse("resource_file", args=[file.pk]))
         self.assertEqual(response["Content-Type"], "application/octet-stream")
         self.assertIn("attachment", response["Content-Disposition"])
         response.close()
 
-    def test_existing_members_cannot_see_other_programs_resources(self):
-        other = Program.objects.create(name="Other")
+    def test_existing_members_cannot_see_other_locations_resources(self):
+        other = Location.objects.create(name="Other")
         resource = add_resource(other, self.upload(), self.admin)
         self.client.force_login(self.member)
         self.assertEqual(self.client.get(self.collection(other)).status_code, 403)
@@ -70,10 +69,10 @@ class ResourceLibraryTests(PlatformTestCase):
         self.assertNotContains(self.client.get(reverse("resource_library")), resource.title)
 
     def test_parent_members_do_not_automatically_access_child_resources(self):
-        parent_user = CustomUser.objects.create_user(username="parent@example.com", email="parent@example.com")
-        ScopeMembership.objects.create(user=parent_user, program=self.program, role="community_leader")
+        parent_user = self.create_dreams_user(username="parent@example.com", email="parent@example.com")
+        ScopeMembership.objects.create(user=parent_user, location=self.location, role="community_leader")
         access = ResourceAccess(parent_user)
-        self.assertTrue(access.allows(self.program, "create"))
+        self.assertTrue(access.allows(self.location, "create"))
         self.assertFalse(access.allows(self.cohort))
         self.assertFalse(access.allows(self.cohort, "create"))
 
@@ -84,9 +83,9 @@ class ResourceLibraryTests(PlatformTestCase):
         self.client.force_login(self.member)
         response = self.client.post(self.collection(self.cohort), {"files": [self.upload()]})
         self.assertEqual(response.status_code, 302)
-        self.assertEqual(self.client.post(self.collection(self.program), {"files": [self.upload()]}).status_code, 403)
-        self.assertEqual(self.client.post(reverse("resource_library"), {"scope": scope_key(self.program), "files": [self.upload()]}).status_code, 200)
-        self.assertEqual(self.program.shared_resources.count(), 0)
+        self.assertEqual(self.client.post(self.collection(self.location), {"files": [self.upload()]}).status_code, 403)
+        self.assertEqual(self.client.post(reverse("resource_library"), {"scope": scope_key(self.location), "files": [self.upload()]}).status_code, 200)
+        self.assertEqual(self.location.shared_resources.count(), 0)
 
     def test_mentee_can_read_but_cannot_upload_or_remove(self):
         resource = add_resource(self.cohort, self.upload(), self.admin)
@@ -107,7 +106,7 @@ class ResourceLibraryTests(PlatformTestCase):
         self.assertFalse(ResourceAccess(self.member).allows(self.location))
 
     def test_leaving_and_rejoining_revokes_and_restores_download_access(self):
-        resource = add_resource(self.program, self.upload(), self.admin)
+        resource = add_resource(self.location, self.upload(), self.admin)
         url = reverse("resource_file", args=[resource.pk])
         self.client.force_login(self.member)
         response = self.client.get(url)
@@ -122,20 +121,20 @@ class ResourceLibraryTests(PlatformTestCase):
         response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
         response.close()
-        self.program.is_active = False
-        self.program.save()
+        self.location.is_active = False
+        self.location.save()
         self.assertEqual(self.client.get(url).status_code, 403)
 
     def test_inactive_account_cannot_access_resources(self):
-        resource = add_resource(self.program, self.upload(), self.admin)
+        resource = add_resource(self.location, self.upload(), self.admin)
         self.member.is_active = False
         self.member.save()
-        self.assertFalse(ResourceAccess(self.member).allows(self.program))
+        self.assertFalse(ResourceAccess(self.member).allows(self.location))
         self.client.force_login(self.member)
         self.assertIn(self.client.get(reverse("resource_file", args=[resource.pk])).status_code, (302, 403))
 
     def test_private_files_are_not_exposed_by_media_urls(self):
-        resource = add_resource(self.program, self.upload(), self.admin)
+        resource = add_resource(self.location, self.upload(), self.admin)
         with self.assertRaises(ValueError):
             _ = resource.file.url
         self.client.logout()
@@ -172,20 +171,20 @@ class ResourceLibraryTests(PlatformTestCase):
         self.assertEqual(self.client.get(reverse("resource_file", args=[resource.pk])).status_code, 404)
 
     def test_upload_validation_and_size_limit(self):
-        response = self.client.post(self.collection(self.program), {}, HTTP_X_FORM_DRAWER="true")
+        response = self.client.post(self.collection(self.location), {}, HTTP_X_FORM_DRAWER="true")
         self.assertIn("files", response.context["upload_form"].errors)
         with override_settings(RESOURCE_UPLOAD_MAX_BYTES=4):
-            response = self.client.post(self.collection(self.program), {"files": [self.upload(content=b"12345")]})
+            response = self.client.post(self.collection(self.location), {"files": [self.upload(content=b"12345")]})
         self.assertIn("files", response.context["upload_form"].errors)
-        self.assertEqual(self.program.shared_resources.count(), 0)
+        self.assertEqual(self.location.shared_resources.count(), 0)
 
     def test_resources_have_exactly_one_scope(self):
-        for attrs in ({}, {"program": self.program, "cohort": self.cohort}):
+        for attrs in ({}, {"location": self.location, "cohort": self.cohort}):
             with self.assertRaises(IntegrityError), transaction.atomic():
                 ScopeResource.objects.create(title="Invalid", resource_type="file", file="fake", **attrs)
 
     def test_drawer_fragment_and_json_upload_keep_library_inside_drawer(self):
-        url = self.collection(self.program)
+        url = self.collection(self.location)
         response = self.client.get(url, HTTP_X_FORM_DRAWER="true")
         self.assertContains(response, 'data-resource-drawer-page')
         self.assertNotContains(response, '<!doctype html>')
@@ -207,8 +206,7 @@ class ResourceLibraryTests(PlatformTestCase):
 
     def test_attachments_can_be_added_during_creation_at_each_level(self):
         cases = (
-            ("program", Program, {"name": "Files program"}),
-            ("location", Location, {"name": "Files location", "program": self.program.pk}),
+            ("location", Location, {"name": "Files location"}),
             ("chapter", Chapter, {"name": "Files chapter", "location": self.location.pk}),
             ("cohort", Cohort, {"name": "Files cohort", "chapter": self.chapter.pk, "start_date": "2027-01-01"}),
         )
@@ -219,12 +217,12 @@ class ResourceLibraryTests(PlatformTestCase):
 
     def test_file_route_does_not_get_caught_by_scope_route(self):
         self.assertEqual(resolve(reverse("resource_file", args=[1])).url_name, "resource_file")
-        self.assertEqual(self.client.get("/resources/unknown/1/").status_code, 404)
+        self.assertEqual(self.client.get("/dreams/resources/unknown/1/").status_code, 404)
 
     def test_pagination_and_filters_use_library_urls_in_drawer(self):
         for i in range(14):
-            add_resource(self.program, self.upload(f"Guide-{i:02}.txt"), self.admin)
-        url = self.collection(self.program)
+            add_resource(self.location, self.upload(f"Guide-{i:02}.txt"), self.admin)
+        url = self.collection(self.location)
         response = self.client.get(url, {"q": "Guide", "kind": "file"}, HTTP_X_FORM_DRAWER="true")
         self.assertEqual(len(response.context["resource_page"]), 12)
         self.assertContains(response, f'{url}?q=Guide&amp;kind=file&amp;page=2#shared-resources')
@@ -233,22 +231,22 @@ class ResourceLibraryTests(PlatformTestCase):
         self.assertNotContains(response, '<!doctype html>')
 
     def test_additional_files_during_edit_do_not_replace_existing_files(self):
-        original = add_resource(self.program, self.upload(), self.admin)
-        response = self.client.post(reverse("program_edit", args=[self.program.pk]), {
-            "name": self.program.name, "is_active": "on", "resource_files": [self.upload("extra.png")],
+        original = add_resource(self.location, self.upload(), self.admin)
+        response = self.client.post(reverse("location_edit", args=[self.location.pk]), {
+            "name": self.location.name, "is_active": "on", "resource_files": [self.upload("extra.png")],
         }, HTTP_X_FORM_DRAWER="true")
         self.assertEqual(response.json(), {"saved": True})
-        self.assertEqual(self.program.shared_resources.count(), 2)
+        self.assertEqual(self.location.shared_resources.count(), 2)
         original.refresh_from_db()
         self.assertTrue(original.is_active)
 
     def test_invalid_attachment_prevents_resource_and_parent_creation(self):
         with override_settings(RESOURCE_UPLOAD_MAX_BYTES=4):
-            response = self.client.post(reverse("program_create"), {
+            response = self.client.post(reverse("location_create"), {
                 "name": "Too large", "resource_files": [self.upload(content=b"12345")],
             }, HTTP_X_FORM_DRAWER="true")
         self.assertIn("resource_files", response.context["form"].errors)
-        self.assertFalse(Program.objects.filter(name="Too large").exists())
+        self.assertFalse(Location.objects.filter(name="Too large").exists())
 
     def test_member_drawer_does_not_expose_admin_navigation(self):
         self.client.force_login(self.member)

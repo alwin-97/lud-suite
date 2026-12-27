@@ -1,0 +1,54 @@
+{% extends layout %}
+{% load ui %}
+{% block title %}Mentor observations · {{ cohort.name }}{% endblock %}
+{% block page_content %}
+{% url 'cohort_observations' cohort.pk as observations_url %}
+{% if not drawer %}
+    {% page_header eyebrow=cohort.name title="Mentor observations" %}
+        {% if user.is_dreams_admin %}
+            <a href="{% url 'cohort_list' %}" class="button button--secondary">Back to cohorts</a>
+        {% else %}
+            <a href="{% url 'workspace_home' %}" class="button button--secondary">My workspace</a>
+        {% endif %}
+    {% endpage_header %}
+{% endif %}
+<div class="tracker">
+    <form method="get" action="{{ observations_url }}" class="tracker-filters u-panel">
+        {% include "core/tracker/filters.html" %}
+        <button class="button button--primary">Apply filters</button>
+        <a class="text-link" href="{{ observations_url }}" {% if drawer %}data-form-drawer{% endif %}>Clear</a>
+    </form>
+    <div class="section-heading tracker-row">
+        <h3>{{ page.paginator.count }} session{{ page.paginator.count|pluralize }}</h3>
+        <a class="text-link" href="{% url 'tracker' cohort.pk %}{% querystring page=None %}#feedback">Open mentee tracker</a>
+    </div>
+    <div class="u-stack u-gap-0-75">
+        {% for record in page %}
+        <article class="tracker-panel u-panel">
+            <div class="tracker-row">
+                <h3>{{ record.mentee }} · {{ record.topic }}</h3>
+                <span class="role-chip">Average {{ record.average|floatformat:2 }} / 5</span>
+            </div>
+            <small class="muted">{{ record.date|date:"d M Y" }} · {{ record.term.name }} · {{ record.get_session_type_display }} · Evaluated by {{ record.mentor }}</small>
+            <div class="mentor-observation"><strong>Mentor remarks</strong>{{ record.remarks|linebreaks }}</div>
+            {% for rating in record.ratings %}
+                <div class="tracker-details">
+                    <div class="tracker-row"><strong>{{ rating.name }}</strong><span class="role-chip">{{ rating.score }}/5</span></div>
+                    {% if rating.observation %}{{ rating.observation|linebreaks }}{% endif %}
+                </div>
+            {% endfor %}
+            <div class="tracker-details"><strong>Action plan</strong>{{ record.action_plan|linebreaks }}</div>
+        </article>
+        {% empty %}
+            <p class="tracker-panel u-panel muted">No mentor observations recorded {% if term or person %}for these filters{% else %}for this cohort{% endif %}.</p>
+        {% endfor %}
+    </div>
+    {% if page.has_other_pages %}
+    <nav class="section-pagination" aria-label="Observation pages">
+        {% if page.has_previous %}<a class="text-link" href="{{ observations_url }}{% querystring page=page.previous_page_number %}" {% if drawer %}data-form-drawer{% endif %}>Previous</a>{% endif %}
+        <span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+        {% if page.has_next %}<a class="text-link" href="{{ observations_url }}{% querystring page=page.next_page_number %}" {% if drawer %}data-form-drawer{% endif %}>Next</a>{% endif %}
+    </nav>
+    {% endif %}
+</div>
+{% endblock %}

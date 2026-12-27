@@ -2,7 +2,7 @@ from datetime import date
 
 from django.urls import reverse
 
-from core.models import Chapter, Cohort, CohortMembership, CustomUser, Location, Program
+from core.models import Chapter, Cohort, CohortMembership, CustomUser, Location
 from core.tests.base import PlatformTestCase
 
 
@@ -13,14 +13,8 @@ class AdminConfigurationViewTests(PlatformTestCase):
 
     def test_admin_can_create_location_chapter_and_cohort(self):
         self.client.post(
-            reverse("program_create"),
-            {"name": "Summer School", "is_active": "on"},
-        )
-        program = Program.objects.get(name="Summer School")
-
-        self.client.post(
             reverse("location_create"),
-            {"name": "Delhi", "program": program.pk, "is_active": "on"},
+            {"name": "Delhi", "is_active": "on"},
         )
         location = Location.objects.get(name="Delhi")
 
@@ -44,7 +38,7 @@ class AdminConfigurationViewTests(PlatformTestCase):
         self.assertRedirects(response, reverse("cohort_list"))
         cohort = Cohort.objects.get(name="Cohort 2027")
         self.assertEqual(cohort.end_date, date(2028, 4, 1))
-        self.assertEqual(cohort.program, program)
+        self.assertEqual(cohort.chapter, chapter)
 
     def test_cohort_accepts_explicit_end_date_and_rejects_earlier_one(self):
         _, chapter, _ = self.create_cohort()
@@ -87,7 +81,7 @@ class AdminConfigurationViewTests(PlatformTestCase):
 
     def test_admin_configuration_pages_render(self):
         _, _, cohort = self.create_cohort()
-        user = CustomUser.objects.create_user(
+        user = self.create_dreams_user(
             username="listed@example.com",
             email="listed@example.com",
         )
@@ -99,8 +93,6 @@ class AdminConfigurationViewTests(PlatformTestCase):
 
         urls = (
             reverse("configuration_home"),
-            reverse("program_list"),
-            reverse("program_create"),
             reverse("location_list"),
             reverse("location_create"),
             reverse("chapter_list"),
@@ -118,7 +110,7 @@ class AdminConfigurationViewTests(PlatformTestCase):
     def test_configuration_drawer_forms_and_validation(self):
         location, chapter, cohort = self.create_cohort()
         resources = (
-            ("program", location.program), ("location", location),
+            ("location", location),
             ("chapter", chapter), ("cohort", cohort),
         )
         for name, obj in resources:
@@ -137,8 +129,7 @@ class AdminConfigurationViewTests(PlatformTestCase):
     def test_configuration_drawer_saves_and_keeps_success_message(self):
         location, chapter, _ = self.create_cohort()
         resources = (
-            ("program", Program, {"name": "Drawer program", "duration_months": 12}),
-            ("location", Location, {"name": "Drawer location", "program": location.program_id}),
+            ("location", Location, {"name": "Drawer location"}),
             ("chapter", Chapter, {"name": "Drawer chapter", "location": location.pk}),
             ("cohort", Cohort, {"name": "Drawer cohort", "chapter": chapter.pk, "start_date": "2027-01-01"}),
         )
@@ -166,26 +157,19 @@ class AdminConfigurationViewTests(PlatformTestCase):
         self.assertContains(response, "Deactivate it instead")
         self.assertTrue(Location.objects.filter(pk=location.pk).exists())
 
-    def test_program_with_locations_cannot_be_deleted(self):
-        location, _, _ = self.create_cohort()
+    def test_default_duration_can_be_configured(self):
+        self.client.post(reverse("dreams_settings"), {"duration_months": "12"})
+        self.assertEqual(self.create_cohort()[2].end_date, date(2027, 6, 1))
 
-        response = self.client.post(
-            reverse("program_delete", args=[location.program.pk]),
-            follow=True,
-        )
-
-        self.assertContains(response, "Deactivate it instead")
-        self.assertTrue(Program.objects.filter(pk=location.program.pk).exists())
-
-    def test_list_pages_expose_program_filter(self):
+    def test_list_pages_omit_program_filter(self):
         self.create_cohort()
         for name in ("location_list", "chapter_list", "cohort_list", "platform_user_list"):
             with self.subTest(page=name):
-                self.assertContains(self.client.get(reverse(name)), "Program")
+                self.assertNotContains(self.client.get(reverse(name)), "data-filter-program")
 
     def test_non_admin_cannot_access_configuration(self):
         _, _, cohort = self.create_cohort()
-        user = CustomUser.objects.create_user(
+        user = self.create_dreams_user(
             username="user@example.com",
             email="user@example.com",
         )
@@ -245,7 +229,7 @@ class AdminConfigurationViewTests(PlatformTestCase):
 
     def test_editing_user_deactivates_previous_role_assignments(self):
         _, _, cohort = self.create_cohort()
-        user = CustomUser.objects.create_user(
+        user = self.create_dreams_user(
             username="person@example.com",
             email="person@example.com",
         )
@@ -279,7 +263,7 @@ class CohortManageTests(PlatformTestCase):
         super().setUp()
         self.client.force_login(self.admin)
         _, _, self.cohort = self.create_cohort()
-        self.person = CustomUser.objects.create_user(
+        self.person = self.create_dreams_user(
             username="p@example.com", email="p@example.com", first_name="Pat"
         )
 
@@ -335,7 +319,7 @@ class CohortMemberSelectTests(PlatformTestCase):
         self.client.force_login(self.admin)
         _, _, cohort = self.create_cohort()
         linked = self.create_member("linked@example.com", cohort=cohort)
-        stranger = CustomUser.objects.create_user(username="s@example.com", email="s@example.com")
+        stranger = self.create_dreams_user(username="s@example.com", email="s@example.com")
 
         html = self.client.get(reverse("cohort_manage", args=[cohort.pk])).content.decode()
 
@@ -351,12 +335,9 @@ class UserAssignmentOptionsTests(PlatformTestCase):
         super().setUp()
         self.client.force_login(self.admin)
 
-    def test_only_active_program_location_cohorts_are_offered(self):
+    def test_only_active_location_cohorts_are_offered(self):
         _, _, active = self.create_cohort()
-        inactive_program = self.create_program("Retired", 12)
-        inactive_program.is_active = False
-        inactive_program.save()
-        location = Location.objects.create(name="Hidden", program=inactive_program)
+        location = Location.objects.create(name="Hidden", is_active=False)
         chapter = Chapter.objects.create(name="Hidden Chapter", location=location)
         hidden = Cohort.objects.create(name="Hidden Cohort", chapter=chapter, start_date=date(2026, 1, 1))
 
@@ -364,13 +345,14 @@ class UserAssignmentOptionsTests(PlatformTestCase):
 
         self.assertIn(f'value="{active.pk}:mentee"', html)
         self.assertNotIn(f'value="{hidden.pk}:mentee"', html)
-        self.assertIn('<option value="DREAMS">DREAMS</option>', html)
+        self.assertIn("Kochi", html)
+        self.assertNotIn("data-picker-program", html)
 
-    def test_existing_assignment_stays_listed_when_its_program_is_inactive(self):
+    def test_existing_assignment_stays_listed_when_its_location_is_inactive(self):
         _, _, cohort = self.create_cohort()
         user = self.create_member("kept@example.com", cohort=cohort)
-        cohort.chapter.location.program.is_active = False
-        cohort.chapter.location.program.save()
+        cohort.chapter.location.is_active = False
+        cohort.chapter.location.save()
 
         html = self.client.get(reverse("platform_user_edit", args=[user.pk])).content.decode()
 

@@ -4,15 +4,16 @@
 {% block title %}Configuration{% endblock %}
 
 {% block page_content %}
-{% page_header eyebrow="Application configuration" title="Program structure" description="Create a program first, then its locations, chapters and cohorts." %}{% endpage_header %}
+{% page_header eyebrow="Application configuration" title="DREAMS structure" description="Organize locations, chapters, cohorts and terms." %}{% endpage_header %}
 
 <div class="configuration-grid">
-    {% url 'program_list' as program_url %}{% url 'location_list' as location_url %}{% url 'chapter_list' as chapter_url %}{% url 'cohort_list' as cohort_url %}{% url 'role_permissions_matrix' as perms_url %}{% url 'audit_log' as audit_url %}
-    {% include "components/link_card.html" with variant="configuration" href=program_url icon="programs" badge=program_count title="Programs" text="Programmes such as DREAMS, each with its own structure and cohort length." only %}
-    {% include "components/link_card.html" with variant="configuration" href=location_url icon="location" badge=location_count title="Locations" text="Places where a program operates." only %}
+    {% url "dreams_settings" as settings_url %}
+    {% include "components/link_card.html" with variant="configuration" href=settings_url icon="settings" title="DREAMS settings" text="Set the cohort length, terms, topics and evaluation parameters." only %}
+    {% url 'location_list' as location_url %}{% url 'chapter_list' as chapter_url %}{% url 'cohort_list' as cohort_url %}{% url 'role_permissions_matrix' as perms_url %}{% url 'audit_log' as audit_url %}
+    {% include "components/link_card.html" with variant="configuration" href=location_url icon="location" badge=location_count title="Locations" text="Places where DREAMS operates." only %}
     {% include "components/link_card.html" with variant="configuration" href=chapter_url icon="chapters" badge=chapter_count title="Chapters" text="Local units connected to a location." only %}
-    {% include "components/link_card.html" with variant="configuration" href=cohort_url icon="users-alt" badge=cohort_count title="Cohorts" text="Participant groups within chapters, running for the program's cohort length." only %}
+    {% include "components/link_card.html" with variant="configuration" href=cohort_url icon="users-alt" badge=cohort_count title="Cohorts" text="Participant groups within chapters, running for the default cohort length." only %}
     {% include "components/link_card.html" with variant="configuration" href=perms_url icon="shield-check" badge=role_count title="Role Permissions (RBAC)" text="Granular CRUD permission matrix across cohort terms, resources, timeline activities, and members." only %}
-    {% include "components/link_card.html" with variant="configuration" href=audit_url icon="time-past" title="Platform Audit Trail" text="Chronological logs and compliance review across all platform stages and changes." only %}
+    {% include "components/link_card.html" with variant="configuration" href=audit_url icon="time-past" title="DREAMS Audit Trail" text="Review DREAMS activity and membership changes." only %}
 </div>
 {% endblock %}

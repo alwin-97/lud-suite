@@ -6,7 +6,7 @@ from django.db.models import Q
 from django.urls import reverse
 from django.views.generic import DetailView
 
-from core.models import Chapter, ChangeHistory, Cohort, CohortMembership, Location, ScopeMembership
+from core.models import Chapter, ChangeHistory, Cohort, CohortMembership, ScopeMembership
 from core.permissions import AdminRequiredMixin
 
 
@@ -18,7 +18,7 @@ class ConfigurationDetailView(AdminRequiredMixin, DetailView):
 
     def get_queryset(self):
         queryset = super().get_queryset()
-        relation = {"location": "program", "chapter": "location__program", "cohort": "chapter__location__program"}.get(self.resource_name)
+        relation = {"chapter": "location", "cohort": "chapter__location"}.get(self.resource_name)
         return queryset.select_related(relation) if relation else queryset
 
     def get_context_data(self, **kwargs):
@@ -28,31 +28,25 @@ class ConfigurationDetailView(AdminRequiredMixin, DetailView):
 
         def paged(records, param, size=10):
             return Paginator(records, size).get_page(self.request.GET.get(param))
-        locations = Location.objects.none()
         chapters = Chapter.objects.none()
         cohorts = Cohort.objects.none()
-        if kind == "program":
-            locations = Location.objects.filter(program=obj)
-            chapters = Chapter.objects.filter(location__program=obj)
-            cohorts = Cohort.objects.filter(chapter__location__program=obj)
-        elif kind == "location":
+        if kind == "location":
             chapters = Chapter.objects.filter(location=obj)
             cohorts = Cohort.objects.filter(chapter__location=obj)
         elif kind == "chapter":
             cohorts = obj.cohorts.all()
         else:
             cohorts = Cohort.objects.filter(pk=obj.pk)
-        locations = locations.select_related("program").order_by("name", "pk")
-        chapters = chapters.select_related("location__program").order_by("name", "pk")
-        cohorts = cohorts.select_related("chapter__location__program").order_by("-start_date", "name", "pk")
+        chapters = chapters.select_related("location").order_by("name", "pk")
+        cohorts = cohorts.select_related("chapter__location").order_by("-start_date", "name", "pk")
 
         # Include inactive and former members; membership rows are retained on departure.
         scope_filter = Q(pk__in=[])
         if kind != "cohort":
             scope_filter |= Q(**{kind: obj})
-        scope_filter |= Q(location_id__in=locations.values("pk")) | Q(chapter_id__in=chapters.values("pk"))
+        scope_filter |= Q(chapter_id__in=chapters.values("pk"))
         direct = ScopeMembership.objects.filter(scope_filter).select_related(
-            "user", "program", "location__program", "chapter__location__program"
+            "user", "location", "chapter__location"
         )
         cohort_members = CohortMembership.objects.filter(cohort__in=cohorts).select_related("user", "cohort")
         members = []
@@ -70,10 +64,8 @@ class ConfigurationDetailView(AdminRequiredMixin, DetailView):
             | Q(**{f"details__before_scope_ids__{kind}": obj.pk})
             | Q(details__scope_type=kind, details__scope_id=obj.pk)
             | Q(cohort__in=cohorts)
-            | Q(entity_type="Location", entity_id__in=locations.values("pk"))
             | Q(entity_type="Chapter", entity_id__in=chapters.values("pk"))
             | Q(entity_type="Cohort", entity_id__in=cohorts.values("pk"))
-            | Q(details__scope_type="location", details__scope_id__in=locations.values("pk"))
             | Q(details__scope_type="chapter", details__scope_id__in=chapters.values("pk"))
         )
         user_ids = {row["membership"].user_id for row in members}
@@ -102,8 +94,6 @@ class ConfigurationDetailView(AdminRequiredMixin, DetailView):
         if kind in {"location", "chapter", "cohort"}:
             chapter = obj.chapter if kind == "cohort" else obj if kind == "chapter" else None
             location = chapter.location if chapter else obj
-            ancestors.append({"label": "Program", "object": location.program,
-                              "url": reverse("program_detail", args=[location.program_id])})
             if chapter:
                 ancestors.append({"label": "Location", "object": location,
                                   "url": reverse("location_detail", args=[location.pk])})
@@ -112,7 +102,7 @@ class ConfigurationDetailView(AdminRequiredMixin, DetailView):
                                   "url": reverse("chapter_detail", args=[chapter.pk])})
 
         sections = []
-        for label, name, records in (("Locations", "location", locations), ("Chapters", "chapter", chapters), ("Cohorts", "cohort", cohorts)):
+        for label, name, records in (("Chapters", "chapter", chapters), ("Cohorts", "cohort", cohorts)):
             if name != kind and records.exists():
                 rows_page = paged(records, f"{name}s_page")
                 rows_page.object_list = [
@@ -121,7 +111,7 @@ class ConfigurationDetailView(AdminRequiredMixin, DetailView):
                 sections.append({"title": label, "rows": rows_page, "param": f"{name}s_page",
                                  "anchor": f"structure-{name}"})
 
-        section_params = {"members_page", "locations_page", "chapters_page", "cohorts_page",
+        section_params = {"members_page", "chapters_page", "cohorts_page",
                           "terms_page", "activities_page", "pairings_page"}
         # Retain section positions when changing audit filters.
         section_page_params = [(name, value) for name, value in self.request.GET.items()

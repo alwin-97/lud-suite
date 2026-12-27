@@ -410,11 +410,16 @@ html.sidebar-collapsed .sidebar-group-link:focus-visible::after {
 
 /* Content surface */
 .admin-main {
+    --shell-gutter: 1rem;
     display: flex;
     flex-direction: column;
     flex: 1;
     min-width: 0;
-    padding-right: 1rem;
+    padding-right: var(--shell-gutter);
+}
+
+.admin-shell > .admin-main:only-child {
+    padding-left: var(--shell-gutter);
 }
 
 .admin-surface {
@@ -630,8 +635,8 @@ html:not(.page-context-minimized) .page-heading {
         }
 
     .admin-main {
-            padding-right: 0.5rem;
-        }
+        --shell-gutter: 0.5rem;
+    }
 }
 
 .page-context-toggle [data-toggle-label] {

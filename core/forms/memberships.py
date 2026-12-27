@@ -4,7 +4,7 @@ from io import StringIO
 from django import forms
 from django.db.models import Q
 
-from core.models import ChangeHistory, CustomUser, CohortMembership, log_change
+from core.models import Application, ChangeHistory, CustomUser, CohortMembership, log_change
 from core.services.memberships import add_membership, set_membership_active
 
 
@@ -38,9 +38,11 @@ class ResourceMembersForm(forms.Form):
         help_text="This restores their account access, including any other active memberships they already have.",
     )
 
-    def __init__(self, *args, scope=None, **kwargs):
+    def __init__(self, *args, scope=None, actor=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.scope = scope
+        if not actor or not actor.is_platform_admin:
+            self.fields.pop("reactivate_accounts")
         self.memberships = list(scope.memberships.select_related("user").order_by("user__email", "role")) if scope and scope.pk else []
         self.fields["active_memberships"].choices = [
             (str(m.pk), f"{m.user} · {m.user.email} — {m.get_role_display()}"
@@ -48,7 +50,7 @@ class ResourceMembersForm(forms.Form):
              + (" (account inactive)" if not m.user.is_active else "")) for m in self.memberships
         ]
         self.initial["active_memberships"] = [str(m.pk) for m in self.memberships if m.is_active]
-        self.fields["users"].queryset = CustomUser.objects.order_by("first_name", "last_name", "email")
+        self.fields["users"].queryset = CustomUser.objects.filter(applications__slug="dreams").order_by("first_name", "last_name", "email")
         for field in self.fields.values():
             field.widget.attrs["class"] = "checkbox-input" if isinstance(field.widget, forms.CheckboxInput) else "form-control"
 
@@ -91,13 +93,14 @@ class ResourceMembersForm(forms.Form):
             user = CustomUser(username=email, email=email, first_name=first, last_name=last)
             user.set_unusable_password()
             user.save()
+            user.applications.add(Application.objects.get(slug="dreams"))
             log_change(actor, ChangeHistory.Action.CREATE, "User", str(user),
                        f"Created {user.email} while adding members to {scope.name}.",
                        entity_id=user.pk, details={"user_id": user.pk, "email": user.email,
                                                   "scope_type": scope._meta.model_name, "scope_id": scope.pk})
             users.append(user)
         for user in users:
-            if not user.is_active and self.cleaned_data["reactivate_accounts"]:
+            if not user.is_active and actor.is_platform_admin and self.cleaned_data.get("reactivate_accounts"):
                 user.is_active = True
                 user.save(update_fields=["is_active"])
                 log_change(actor, ChangeHistory.Action.ACTIVATE, "User", str(user),
