@@ -1,4 +1,5 @@
 from django import forms
+from django.contrib.auth.forms import SetPasswordMixin, UsernameField
 from django.db import transaction
 from django.db.models import Q
 
@@ -44,7 +45,8 @@ class AssignmentPicker(forms.CheckboxSelectMultiple):
         return context
 
 
-class PlatformUserForm(StyledModelForm):
+class PlatformUserForm(SetPasswordMixin, StyledModelForm):
+    password1, password2 = SetPasswordMixin.create_password_fields("New password", "Confirm password")
     assignments = forms.MultipleChoiceField(
         label="Cohort roles",
         required=False,
@@ -59,8 +61,10 @@ class PlatformUserForm(StyledModelForm):
 
     class Meta:
         model = CustomUser
-        fields = ("first_name", "last_name", "email", "is_active")
+        fields = ("first_name", "last_name", "email", "username", "password1", "password2", "is_active")
+        field_classes = {"username": UsernameField}
         help_texts = {
+            "username": "Optional. Leave blank to use the email address as the username.",
             "is_active": "Inactive users cannot sign in, even if they have cohort roles.",
         }
 
@@ -68,6 +72,13 @@ class PlatformUserForm(StyledModelForm):
         self.actor = kwargs.pop("actor", None)
         super().__init__(*args, **kwargs)
         self.fields["email"].required = True
+        self.fields["username"].required = False
+        self.fields["password1"].required = self.fields["password2"].required = False
+        self.fields["password2"].help_text = (
+            "Leave both fields blank to keep the current password."
+            if self.instance.has_usable_password() and self.instance.pk
+            else "Leave both fields blank for Google sign-in only."
+        )
         current_cohort_ids = set()
         if self.instance.pk:
             self.initial["assignments"] = [
@@ -136,19 +147,42 @@ class PlatformUserForm(StyledModelForm):
         email = self.cleaned_data["email"].strip().lower()
         if len(email) > 150:
             raise forms.ValidationError("Email address cannot exceed 150 characters.")
-        existing = CustomUser.objects.filter(email__iexact=email)
+        existing = CustomUser.objects.filter(Q(email__iexact=email) | Q(username__iexact=email))
         if self.instance.pk:
             existing = existing.exclude(pk=self.instance.pk)
         if existing.exists():
             raise forms.ValidationError("A user with this email address already exists.")
         return email
 
+    def clean_username(self):
+        username = self.cleaned_data["username"]
+        if "username" not in self.data:
+            username = self.instance.username
+        if not username or username == self.instance.email:
+            username = self.cleaned_data.get("email", "")
+        others = CustomUser.objects.exclude(pk=self.instance.pk)
+        if username and others.filter(Q(username__iexact=username) | Q(email__iexact=username)).exists():
+            raise forms.ValidationError("This username is already in use.")
+        return username
+
+    def clean(self):
+        data = super().clean()
+        if bool(data.get("password1")) != bool(data.get("password2")):
+            self.add_error("password2", "Enter the new password in both fields.")
+        self.validate_passwords()
+        return data
+
+    def _post_clean(self):
+        super()._post_clean()
+        self.validate_password_for_user(self.instance)
+
     @transaction.atomic
     def save(self, commit=True):
         user = super().save(commit=False)
-        user.username = self.cleaned_data["email"]
         user.role = ""
-        if not user.pk:
+        if self.cleaned_data["password1"]:
+            self.set_password_and_save(user, commit=False)
+        elif not user.pk:
             user.set_unusable_password()
 
         if not commit:

@@ -1,9 +1,8 @@
-<dialog class="form-drawer" id="form-drawer" closedby="none" aria-labelledby="form-drawer-title"
-    data-resource-prefix="{% url 'resource_library' %}"
-    data-create-urls="{% url 'program_create' %} {% url 'location_create' %} {% url 'chapter_create' %} {% url 'cohort_create' %}">
+<dialog class="form-drawer" id="form-drawer" closedby="closerequest" aria-labelledby="form-drawer-title"
+    data-resource-prefix="{% url 'resource_library' %}">
     <div class="form-drawer-header">
         <div class="form-drawer-header-copy">
-            <h2 id="form-drawer-title" data-drawer-heading-title>Loading…</h2>
+            <h2 id="form-drawer-title" tabindex="-1" data-drawer-heading-title>Loading…</h2>
             <div id="form-drawer-header-details" class="form-drawer-header-details" data-drawer-heading-details></div>
         </div>
         <div class="form-drawer-header-controls">
@@ -16,7 +15,7 @@
         <span id="form-drawer-loading-title" class="form-drawer-loading-label">Loading…</span>
     </div>
     <div class="form-drawer-body">
-        <p class="form-drawer-error" role="alert" hidden></p>
+        <p class="form-drawer-error" tabindex="-1" role="alert" hidden></p>
         <div class="form-drawer-content"></div>
     </div>
 </dialog>

@@ -49,6 +49,8 @@ def workspace_home_view(request):
     for membership in memberships:
         by_cohort.setdefault(membership.cohort_id, []).append(membership)
 
+    cohort_groups = []
+    active_terms = []
     mentor_mentees = []
     senior_ids = set()
     scoped_members = []
@@ -62,6 +64,11 @@ def workspace_home_view(request):
             Prefetch("questions", queryset=visible_work(request.user, cohort, TermQuestion.objects.all())),
         ).order_by("sequence", "start_date")
         prefetch_related_objects(group, Prefetch("cohort__terms", queryset=terms))
+        active_terms.extend(cohort.terms.all())
+        cohort_groups.append({
+            "cohort": cohort,
+            "roles": [m.get_role_display() for m in group],
+        })
         if CohortMembership.MENTOR in roles:
             assigned = get_mentor_assigned_mentee_ids(request.user, cohort)
             mentor_mentees.extend(
@@ -73,8 +80,9 @@ def workspace_home_view(request):
                 cohort, [CohortMembership.MENTOR, CohortMembership.MENTEE]
             ))
 
+    report_ids = report_cohort_ids(request.user, request.user)
     reports = request.user.activity_reports.filter(
-        cohort_id__in=report_cohort_ids(request.user, request.user)
+        cohort_id__in=report_ids
     ).select_related("cohort", "term", "activity").order_by("-report_date", "-created_at")
     senior_mentorship = None
     if senior_ids:
@@ -90,8 +98,18 @@ def workspace_home_view(request):
         request,
         "core/workspace/dashboard.html",
         {
-            "memberships": memberships,
-            "scope_memberships": request.user.scope_memberships.filter(is_active=True).select_related("user", "program", "location__program", "chapter__location__program"),
+            "title": f"Welcome, {request.user.first_name}." if request.user.first_name else "Welcome.",
+            "cohort_groups": cohort_groups,
+            "term_count": len(active_terms),
+            "task_count": sum(len(term.tasks.all()) for term in active_terms),
+            "question_count": sum(len(term.questions.all()) for term in active_terms),
+            "scope_memberships": [
+                m for m in request.user.scope_memberships.filter(is_active=True).select_related(
+                    "user", "program", "location__program", "chapter__location__program"
+                ) if m.is_effectively_active
+            ],
+            "can_read_reports": bool(report_ids),
+            "can_create_reports": bool(report_cohort_ids(request.user, request.user, "create")),
             "reports": reports,
             "is_mentor": any(m.role == CohortMembership.MENTOR for m in memberships),
             "mentor_mentees": mentor_mentees,

@@ -1,13 +1,9 @@
-{# variant="action" (dashboard, badge = step number) or "configuration" (badge = count). #}
-{% if variant == "configuration" %}
-    <a href="{{ href }}" class="configuration-card">
-        <span class="configuration-count">{{ badge }}</span>
-        <div><strong>{{ title }}</strong><p>{{ text }}</p></div>
-    </a>
-{% else %}
-    <a href="{{ href }}" class="action-card">
-        {% if badge %}<span class="action-number">{{ badge }}</span>{% endif %}
+<a href="{{ href }}" class="{% if variant == 'configuration' %}configuration-card{% else %}action-card{% endif %}">
+    <span class="action-icon"><i class="fi fi-rr-{{ icon|default:'folder' }}" aria-hidden="true"></i></span>
+    <div>
         <strong>{{ title }}</strong>
         <p>{{ text }}</p>
-    </a>
-{% endif %}
+    </div>
+    {% if badge != None %}<span class="configuration-count">{{ badge }}</span>{% endif %}
+    <i class="fi fi-rr-forward" aria-hidden="true"></i>
+</a>

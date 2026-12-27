@@ -1,0 +1,124 @@
+<div class="workspace-terms-list">
+    {% for term in cohort.terms.all %}
+        <details class="workspace-term-details"{% if forloop.first %} open{% endif %}>
+            <summary class="workspace-term-summary">
+                <span><strong>{{ term.name }}</strong></span>
+                <span class="muted">
+                    {% if term.start_date %}{{ term.start_date|date:"M Y" }} – {{ term.end_date|date:"M Y"|default:"TBD" }} · {% endif %}
+                    {{ term.resources.count }} resource{{ term.resources.count|pluralize }}
+                </span>
+            </summary>
+            <div class="workspace-term-content">
+                {% if term.description %}
+                    <p class="workspace-term-desc">{{ term.description }}</p>
+                {% endif %}
+                {% if term.resources.all %}
+                    <ul class="workspace-resource-list">
+                        {% for res in term.resources.all %}
+                            <li class="workspace-resource-item">
+                                {% if res.is_image and res.file %}
+                                    <div class="workspace-resource-preview">
+                                        <img src="{{ res.file.url }}" alt="{{ res.title }}" class="workspace-thumbnail">
+                                        <div>
+                                            <a href="{{ res.file.url }}" target="_blank" rel="noopener noreferrer">
+                                                <i class="fi fi-rr-picture" aria-hidden="true"></i> {{ res.title }}
+                                            </a>
+                                            <small class="muted">Image</small>
+                                        </div>
+                                    </div>
+                                {% elif res.is_document and res.file %}
+                                    <div class="workspace-resource-doc">
+                                        <a href="{{ res.file.url }}" download target="_blank" rel="noopener noreferrer">
+                                            <i class="fi fi-rr-document" aria-hidden="true"></i> {{ res.title }}
+                                        </a>
+                                        <small class="muted">Document{% if res.file_extension %} ({{ res.file_extension|upper }}){% endif %}</small>
+                                    </div>
+                                {% elif res.is_link and res.url %}
+                                    <div class="workspace-resource-link">
+                                        <a href="{{ res.url }}" target="_blank" rel="noopener noreferrer">
+                                            <i class="fi fi-rr-arrow-up-right-from-square" aria-hidden="true"></i> {{ res.title }}
+                                        </a>
+                                        <small class="muted">External link</small>
+                                    </div>
+                                {% endif %}
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% else %}
+                    <p class="u-text-0-85 u-m-0-5-0-0 muted">No materials attached to this term yet.</p>
+                {% endif %}
+
+                {% if term.tasks.all %}
+                    <div class="u-mt-1 u-border-top-1px-solid-line u-pt-0-75">
+                        <strong class="u-text-0-85 u-color-muted u-block u-mb-0-5">
+                            <i class="fi fi-rr-check-circle" aria-hidden="true"></i> Tasks &amp; Deliverables
+                        </strong>
+                        <div class="u-stack u-gap-0-5">
+                            {% for task in term.tasks.all %}
+                                <div class="workspace-work-item">
+                                    <div>
+                                        <strong>{{ task.title }}</strong>
+                                        <div class="u-text-0-75 muted">
+                                            Accepts: {{ task.allowed_types_display }}
+                                            {% if task.due_date %} · Due: {{ task.due_date|date:"d M Y" }}{% endif %}
+                                            {% if task.points != None %}· {{ task.points }} pts{% endif %}
+                                        </div>
+                                    </div>
+                                    <a href="{% url 'cohort_term_task_detail' cohort.pk term.pk task.pk %}" class="button button--secondary button--sm">
+                                        Open task
+                                    </a>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                {% endif %}
+
+                {% if term.questions.all %}
+                    <div class="u-mt-1 u-border-top-1px-solid-line u-pt-0-75">
+                        <strong class="u-text-0-85 u-color-muted u-block u-mb-0-5">
+                            <i class="fi fi-rr-interrogation" aria-hidden="true"></i> Questions &amp; Inquiries
+                        </strong>
+                        <div class="u-stack u-gap-0-5">
+                            {% for q in term.questions.all %}
+                                <div class="workspace-work-item">
+                                    <div>
+                                        <strong>{{ q.title }}</strong>
+                                        <div class="u-text-0-75 muted">
+                                            Accepts: {{ q.allowed_types_display }}
+                                            {% if q.is_required %} · Required{% endif %}
+                                            {% if q.due_date %} · Due: {{ q.due_date|date:"d M Y" }}{% endif %}
+                                        </div>
+                                    </div>
+                                    <a href="{% url 'cohort_term_question_detail' cohort.pk term.pk q.pk %}" class="button button--secondary button--sm">
+                                        Open question
+                                    </a>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                {% endif %}
+
+                {% if term.activities.all %}
+                    <div class="u-mt-1 u-border-top-1px-solid-line u-pt-0-75">
+                        <strong class="u-text-0-85 u-color-muted u-block u-mb-0-5">
+                            <i class="fi fi-rr-time-forward" aria-hidden="true"></i> Planned Activities &amp; Milestones
+                        </strong>
+                        <div class="u-stack u-gap-0-5">
+                            {% for act in term.activities.all %}
+                                <div class="u-row-between u-text-0-85 u-p-0-4-0-6 u-bg-neutral-soft u-border-radius-6px">
+                                    <div>
+                                        <span class="u-text-0-75 {{ act.status_badge_class }}">{{ act.get_status_display }}</span>
+                                        <strong class="u-ml-0-4">{{ act.title }}</strong>
+                                    </div>
+                                    {% if act.start_date or act.end_date %}
+                                        <small class="muted">{{ act.start_date|date:"d M"|default:"TBD" }} – {{ act.end_date|date:"d M Y"|default:"TBD" }}</small>
+                                    {% endif %}
+                                </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                {% endif %}
+            </div>
+        </details>
+    {% endfor %}
+</div>

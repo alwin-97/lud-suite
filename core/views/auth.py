@@ -1,12 +1,13 @@
+from allauth.account.adapter import get_adapter as get_account_adapter
 from allauth.socialaccount.adapter import get_adapter as get_social_adapter
 from django.contrib import messages
-from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import ValidationError
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_POST
-
-from core.models import CustomUser
 
 
 LOGIN_TEMPLATE = "core/auth/login.html"
@@ -20,6 +21,7 @@ def _password_login_redirect():
     return redirect(f"{reverse('login')}?method=password")
 
 
+@sensitive_post_parameters("password")
 def login_view(request):
     if request.user.is_authenticated and request.user.is_authorized_user:
         return redirect(_destination_for(request.user))
@@ -28,34 +30,27 @@ def login_view(request):
         logout(request)
 
     if request.method == "POST":
-        email = request.POST.get("email", "").strip()
+        # Older sign-in forms posted the identifier under "email".
+        identifier = request.POST.get("username", request.POST.get("email", "")).strip()
         password = request.POST.get("password", "")
-
-        if not email or not password:
-            messages.error(request, "Email and password are required.")
+        if not identifier or not password:
+            messages.error(request, "Enter your username or email and password.")
             return _password_login_redirect()
 
-        user = authenticate(request, username=email, password=password)
-        if user is None:
-            existing_user = CustomUser.objects.filter(email__iexact=email).first()
-            if existing_user:
-                user = authenticate(
-                    request,
-                    username=existing_user.username,
-                    password=password,
-                )
-
-        if user is None:
-            messages.error(request, "Invalid email or password.")
+        try:
+            user = get_account_adapter(request).authenticate(
+                request, username=identifier, password=password
+            )
+        except ValidationError as error:
+            messages.error(request, error.messages[0])
             return _password_login_redirect()
 
-        # Password authentication is retained only as an administrative fallback.
-        if not user.is_platform_admin:
-            messages.error(request, "Platform users must sign in with Google.")
+        if user is None or not user.is_authorized_user:
+            messages.error(request, "Invalid username, email or password.")
             return _password_login_redirect()
 
         login(request, user)
-        return redirect("admin_dashboard")
+        return redirect(_destination_for(user))
 
     google_login_enabled = bool(
         get_social_adapter(request).list_apps(request, provider="google")

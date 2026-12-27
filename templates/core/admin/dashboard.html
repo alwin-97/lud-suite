@@ -3,28 +3,30 @@
 
 {% block title %}Dashboard{% endblock %}
 
-{% block page_content %}
-{% page_header eyebrow="Admin dashboard" title=title description="Configure programs, their chapters and cohorts, and authorized platform users." %}{% endpage_header %}
+{% block body_class %}dashboard-page{% endblock %}
 
-<section class="stat-grid" aria-label="Platform totals">
+{% block page_content %}
+{% page_header eyebrow="Admin dashboard" title=title description="Manage programs, people and activity across Let Us Dream." %}{% endpage_header %}
+
+<section class="stat-grid platform-totals" aria-label="Platform totals">
     {% url 'program_list' as programs_url %}{% url 'location_list' as locations_url %}
     {% url 'chapter_list' as chapters_url %}{% url 'cohort_list' as cohorts_url %}
     {% url 'platform_user_list' as users_url %}
-    {% include "components/stat_card.html" with value=program_count label="Active programs" href=programs_url only %}
-    {% include "components/stat_card.html" with value=location_count label="Active locations" href=locations_url only %}
-    {% include "components/stat_card.html" with value=chapter_count label="Active chapters" href=chapters_url only %}
-    {% include "components/stat_card.html" with value=cohort_count label="Active cohorts" href=cohorts_url only %}
-    {% include "components/stat_card.html" with value=activity_count label="Planned activities" href=cohorts_url only %}
-    {% include "components/stat_card.html" with value=user_count label="Provisioned users" href=users_url only %}
+    {% include "components/stat_card.html" with icon="programs" value=program_count label="Active programs" href=programs_url only %}
+    {% include "components/stat_card.html" with icon="location" value=location_count label="Active locations" href=locations_url only %}
+    {% include "components/stat_card.html" with icon="chapters" value=chapter_count label="Active chapters" href=chapters_url only %}
+    {% include "components/stat_card.html" with icon="users-alt" value=cohort_count label="Active cohorts" href=cohorts_url only %}
+    {% include "components/stat_card.html" with icon="activities" value=activity_count label="Planned activities" href=cohorts_url only %}
+    {% include "components/stat_card.html" with icon="user" value=user_count label="Provisioned users" href=users_url only %}
 </section>
 
 <section class="section-block">
     {% include "components/section_heading.html" with eyebrow="Get started" title="Administration" only %}
-    <div class="action-grid">
+    <div class="action-grid dashboard-actions">
         {% url 'configuration_home' as configuration_url %}{% url 'platform_user_list' as users_url %}{% url 'audit_log' as audit_url %}
-        {% include "components/link_card.html" with href=configuration_url badge="01" title="Application configuration" text="Manage programs, locations, chapters, cohorts, terms and activity timelines." only %}
-        {% include "components/link_card.html" with href=users_url badge="02" title="User access" text="Provision Google accounts and assign one or more cohort roles." only %}
-        {% include "components/link_card.html" with href=audit_url badge="03" title="Audit trail & logs" text="Review historical changes, allocations, reallocations, and uploaded resources." only %}
+        {% include "components/link_card.html" with href=configuration_url icon="settings" title="Application configuration" text="Manage programs, locations, chapters and cohorts." only %}
+        {% include "components/link_card.html" with href=users_url icon="users" title="User access" text="Add people and assign cohort roles." only %}
+        {% include "components/link_card.html" with href=audit_url icon="time-past" title="Audit trail & logs" text="Review membership changes and uploads." only %}
     </div>
 </section>
 
@@ -33,7 +35,7 @@
     <div class="u-row-between u-wrap u-gap-1 section-heading">
         <div>
             <p class="eyebrow">Audit &amp; Review</p>
-            <h2>Recent Activity Logs</h2>
+            <h2>Recent activity</h2>
         </div>
         <div class="page-heading-actions">
             <a href="{% url 'audit_log' %}" class="button button--secondary button--sm">
@@ -41,9 +43,9 @@
             </a>
         </div>
     </div>
-    <div class="u-stack u-gap-0-65">
+    <div class="activity-list">
         {% for item in recent_history %}
-            <div class="u-row-between u-p-0-85-1-25 u-panel u-wrap u-gap-0-5 card">
+            <div class="activity-entry">
                 <div class="u-row-center u-gap-0-75">
                     <span class="{{ item.action_badge_class }}">{{ item.get_action_display }}</span>
                     <div>

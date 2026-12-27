@@ -2,7 +2,7 @@
 
 Active state is decided by URL name (never by request.path): an item is active
 when the current url_name equals its url_name or starts with match_prefix.
-A group is open when it or any child is active.
+Groups start expanded. Member shortcuts can target sections of the workspace.
 """
 from dataclasses import dataclass, field
 
@@ -16,11 +16,12 @@ class NavItem:
     icon: str = ""  # Flaticon UIcons regular-rounded name, e.g. "apps" -> fi-rr-apps
     match_prefix: str = ""
     children: tuple = field(default_factory=tuple)
+    fragment: str = ""
 
     def is_active(self, current):
         if not current:
             return False
-        if current == self.url_name:
+        if current == self.url_name and not self.fragment:
             return True
         return bool(self.match_prefix) and current.startswith(self.match_prefix)
 
@@ -29,7 +30,7 @@ class NavItem:
         active = self.is_active(current) or any(child["active"] for child in children)
         return {
             "label": self.label,
-            "url": reverse(self.url_name),
+            "url": reverse(self.url_name, fragment=self.fragment or None),
             "icon": self.icon,
             "active": active,
             "children": children,
@@ -54,3 +55,38 @@ ADMIN_NAV = (
     NavItem("Resources", "resource_library", icon="folder", match_prefix="scope_resources"),
     NavItem("Audit Trail", "audit_log", icon="time-past"),
 )
+
+
+def member_nav(user):
+    from core.models import ACTIVE_MEMBERSHIP_FILTER, CohortMembership
+    from core.permissions import has_role_permission
+
+    memberships = user.cohort_memberships.filter(**ACTIVE_MEMBERSHIP_FILTER).values_list(
+        "cohort_id", "cohort__name", "role"
+    ).order_by("cohort__name", "cohort_id")
+    cohorts = {}
+    roles = set()
+    for cid, name, role in memberships:
+        cohorts[cid] = name
+        roles.add(role)
+
+    items = [NavItem("Dashboard", "workspace_home", icon="apps")]
+    if cohorts:
+        items.append(NavItem(
+            "My cohorts", "workspace_home", icon="book-alt", fragment="cohorts",
+            match_prefix="cohort_", children=tuple(
+                NavItem(name, "workspace_home", fragment=f"cohort-{cid}")
+                for cid, name in cohorts.items()
+            ),
+        ))
+    if CohortMembership.MENTOR in roles:
+        items.append(NavItem("My mentees", "workspace_home", icon="users-alt", fragment="mentees"))
+    if CohortMembership.SENIOR_MEMBER in roles:
+        items.append(NavItem("Mentorship", "workspace_home", icon="network", fragment="mentorship"))
+    if has_role_permission(user, "reports", "read"):
+        items.append(NavItem("My reports", "workspace_home", icon="document-signed",
+                             fragment="reports", match_prefix="user_activity_report"))
+    items.append(NavItem("Resources", "resource_library", icon="folder", match_prefix="scope_resources"))
+    if has_role_permission(user, "audit_log", "read"):
+        items.append(NavItem("Audit Trail", "audit_log", icon="time-past"))
+    return items

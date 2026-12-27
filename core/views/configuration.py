@@ -42,7 +42,9 @@ from core.permissions import (
     has_role_permission,
     visible_work,
 )
-from core.views.mixins import AdminCreateView, AdminDeleteView, AdminUpdateView
+from core.views.mixins import (
+    AdminCreateView, AdminDeleteView, AdminUpdateView, DrawerFormMixin, DrawerResponseMixin,
+)
 
 
 class ConfigurationHomeView(AdminRequiredMixin, TemplateView):
@@ -178,7 +180,7 @@ class CohortDeleteView(AdminDeleteView):
     list_url_name = "cohort_list"
 
 
-class CohortManageView(RoleAccessRequiredMixin, DetailView):
+class CohortManageView(RoleAccessRequiredMixin, DrawerResponseMixin, DetailView):
     """One cohort and its members: add a role, switch it on/off, or remove it."""
 
     queryset = Cohort.objects.select_related(
@@ -209,6 +211,8 @@ class CohortManageView(RoleAccessRequiredMixin, DetailView):
                 f"{membership.user} allocated as {membership.get_role_display()}.",
             )
             return redirect("cohort_manage", cohort_id=self.object.pk)
+        if self.is_drawer_request():
+            return self.drawer_errors(form)
         return self.render_to_response(self.get_context_data(form=form))
 
     def get_context_data(self, **kwargs):
@@ -293,7 +297,7 @@ class CohortMemberActionView(RoleAccessRequiredMixin, View):
 
 # Cohort Terms -------------------------------------------------------------
 
-class CohortTermCreateView(RoleAccessRequiredMixin, CreateView):
+class CohortTermCreateView(RoleAccessRequiredMixin, DrawerFormMixin, CreateView):
     model = Term
     form_class = TermForm
     template_name = "core/admin/form.html"
@@ -348,7 +352,7 @@ class CohortTermCreateView(RoleAccessRequiredMixin, CreateView):
         return context
 
 
-class CohortTermUpdateView(RoleAccessRequiredMixin, UpdateView):
+class CohortTermUpdateView(RoleAccessRequiredMixin, DrawerFormMixin, UpdateView):
     model = Term
     form_class = TermForm
     pk_url_kwarg = "term_id"
@@ -407,7 +411,7 @@ class CohortTermUpdateView(RoleAccessRequiredMixin, UpdateView):
         return context
 
 
-class CohortTermDetailView(RoleAccessRequiredMixin, DetailView):
+class CohortTermDetailView(RoleAccessRequiredMixin, DrawerResponseMixin, DetailView):
     """View term details and manage its resources (documents, images, links)."""
 
     model = Term
@@ -456,6 +460,8 @@ class CohortTermDetailView(RoleAccessRequiredMixin, DetailView):
                 f"{resource.get_resource_type_display()} '{resource.title}' added successfully.",
             )
             return redirect("cohort_term_detail", cohort_id=self.cohort.pk, term_id=self.object.pk)
+        if self.is_drawer_request():
+            return self.drawer_errors(form)
         return self.render_to_response(self.get_context_data(resource_form=form))
 
     def get_context_data(self, **kwargs):
@@ -551,7 +557,7 @@ class CohortTermResourceDeleteView(RoleAccessRequiredMixin, View):
 
 # Member Reallocation ------------------------------------------------------
 
-class CohortMemberReallocateView(RoleAccessRequiredMixin, DetailView):
+class CohortMemberReallocateView(RoleAccessRequiredMixin, DrawerFormMixin, DetailView):
     """Reallocate member role or transfer to another cohort."""
 
     model = CohortMembership
@@ -639,7 +645,7 @@ class CohortMemberReallocateView(RoleAccessRequiredMixin, DetailView):
         return self.render_to_response(self.get_context_data(form=form))
 
 
-class CohortMentorAllocateView(RoleAccessRequiredMixin, View):
+class CohortMentorAllocateView(RoleAccessRequiredMixin, DrawerResponseMixin, View):
     """Allocate a mentee to a mentor within the cohort."""
 
     http_method_names = ["post"]
@@ -675,6 +681,8 @@ class CohortMentorAllocateView(RoleAccessRequiredMixin, View):
                 request,
                 f"Mentee {mentee.get_full_name() or mentee.email} allocated to mentor {mentor.get_full_name() or mentor.email}.",
             )
+        elif self.is_drawer_request():
+            return self.drawer_errors(form)
         else:
             errors = "; ".join([f"{f}: {e[0]}" for f, e in form.errors.items()])
             messages.error(request, f"Failed to allocate mentor: {errors}")
@@ -762,7 +770,7 @@ class CohortTimelineView(RoleAccessRequiredMixin, DetailView):
         return context
 
 
-class CohortActivityCreateView(RoleAccessRequiredMixin, CreateView):
+class CohortActivityCreateView(RoleAccessRequiredMixin, DrawerFormMixin, CreateView):
     """Add a planned activity to a term in the cohort's timeline."""
 
     model = CohortActivity
@@ -777,6 +785,13 @@ class CohortActivityCreateView(RoleAccessRequiredMixin, CreateView):
             pk=kwargs["cohort_id"],
         )
         return super().dispatch(request, *args, **kwargs)
+
+    def get_initial(self):
+        initial = super().get_initial()
+        term_id = self.request.GET.get("term", "")
+        if term_id.isdecimal() and len(term_id) <= 18 and self.cohort.terms.filter(pk=term_id, is_active=True).exists():
+            initial["term"] = int(term_id)
+        return initial
 
     def get_form_kwargs(self):
         kwargs = super().get_form_kwargs()
@@ -823,7 +838,7 @@ class CohortActivityCreateView(RoleAccessRequiredMixin, CreateView):
         return context
 
 
-class CohortActivityUpdateView(RoleAccessRequiredMixin, UpdateView):
+class CohortActivityUpdateView(RoleAccessRequiredMixin, DrawerFormMixin, UpdateView):
     model = CohortActivity
     form_class = CohortActivityForm
     pk_url_kwarg = "activity_id"

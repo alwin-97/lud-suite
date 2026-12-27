@@ -76,7 +76,7 @@ def resource_library(request, scope_type=None, scope_id=None):
         resource.can_remove = access.allows(resource.scope, "delete")
         resource.origin_label = scope_label(resource.scope)
     return render(request, "core/resources/library.html", {
-        "resource_layout": "layouts/resource_drawer.html" if drawer else "layouts/admin.html" if request.user.is_platform_admin else "layouts/member_resources.html",
+        "resource_layout": "layouts/resource_drawer.html" if drawer else "layouts/admin.html",
         "in_drawer": drawer, "library_url": request.path,
         "scope": scope, "scope_label": scope_label(scope) if scope else "All your groups",
         "scope_type": scope._meta.verbose_name if scope else "",

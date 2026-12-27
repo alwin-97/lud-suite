@@ -38,6 +38,11 @@ class AccountAdapter(DefaultAccountAdapter):
     def is_open_for_signup(self, request):
         return False
 
+    def pre_login(self, request, user, **kwargs):
+        if not user.is_authorized_user:
+            raise PermissionDenied("This account is not authorized for platform access.")
+        return super().pre_login(request, user, **kwargs)
+
     def get_login_redirect_url(self, request):
         if request.user.is_authorized_user:
             return "/role-redirect/"

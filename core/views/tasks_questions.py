@@ -34,13 +34,14 @@ from core.permissions import (
     has_role_permission,
     visible_work,
 )
+from core.views.mixins import DrawerFormMixin, DrawerResponseMixin
 
 
 # ==============================================================================
 # Tasks
 # ==============================================================================
 
-class CohortTermTaskCreateView(RoleAccessRequiredMixin, CreateView):
+class CohortTermTaskCreateView(RoleAccessRequiredMixin, DrawerFormMixin, CreateView):
     model = TermTask
     form_class = TermTaskForm
     template_name = "core/admin/form.html"
@@ -98,7 +99,7 @@ class CohortTermTaskCreateView(RoleAccessRequiredMixin, CreateView):
         return context
 
 
-class CohortTermTaskDetailView(RoleAccessRequiredMixin, DetailView):
+class CohortTermTaskDetailView(RoleAccessRequiredMixin, DrawerResponseMixin, DetailView):
     context_object_name = "task"
     permission_resource = "tasks"
     model = TermTask
@@ -209,10 +210,12 @@ class CohortTermTaskDetailView(RoleAccessRequiredMixin, DetailView):
                 task_id=self.object.pk,
             )
 
+        if self.is_drawer_request():
+            return self.drawer_errors(form)
         return self.render_to_response(self.get_context_data(submission_form=form))
 
 
-class CohortTermTaskUpdateView(RoleAccessRequiredMixin, UpdateView):
+class CohortTermTaskUpdateView(RoleAccessRequiredMixin, DrawerFormMixin, UpdateView):
     model = TermTask
     pk_url_kwarg = "task_id"
     form_class = TermTaskForm
@@ -299,7 +302,7 @@ class CohortTermTaskDeleteView(RoleAccessRequiredMixin, DeleteView):
         return redirect("cohort_term_detail", cohort_id=self.cohort.pk, term_id=self.term.pk)
 
 
-class TaskSubmissionReviewView(RoleAccessRequiredMixin, View):
+class TaskSubmissionReviewView(RoleAccessRequiredMixin, DrawerResponseMixin, View):
     http_method_names = ["post"]
     permission_resource = "tasks"
     permission_action = "update"
@@ -338,6 +341,8 @@ class TaskSubmissionReviewView(RoleAccessRequiredMixin, View):
                 },
             )
             messages.success(request, f"Review for {sub.user.get_full_name() or sub.user.username} saved.")
+        elif self.is_drawer_request():
+            return self.drawer_errors(form)
         else:
             errors = "; ".join([f"{f}: {e[0]}" for f, e in form.errors.items()])
             messages.error(request, f"Failed to save review: {errors}")
@@ -354,7 +359,7 @@ class TaskSubmissionReviewView(RoleAccessRequiredMixin, View):
 # Questions
 # ==============================================================================
 
-class CohortTermQuestionCreateView(RoleAccessRequiredMixin, CreateView):
+class CohortTermQuestionCreateView(RoleAccessRequiredMixin, DrawerFormMixin, CreateView):
     model = TermQuestion
     form_class = TermQuestionForm
     template_name = "core/admin/form.html"
@@ -417,7 +422,7 @@ class CohortTermQuestionCreateView(RoleAccessRequiredMixin, CreateView):
         return context
 
 
-class CohortTermQuestionDetailView(RoleAccessRequiredMixin, DetailView):
+class CohortTermQuestionDetailView(RoleAccessRequiredMixin, DrawerResponseMixin, DetailView):
     context_object_name = "question"
     permission_resource = "questions"
     model = TermQuestion
@@ -528,10 +533,12 @@ class CohortTermQuestionDetailView(RoleAccessRequiredMixin, DetailView):
                 question_id=self.object.pk,
             )
 
+        if self.is_drawer_request():
+            return self.drawer_errors(form)
         return self.render_to_response(self.get_context_data(response_form=form))
 
 
-class CohortTermQuestionUpdateView(RoleAccessRequiredMixin, UpdateView):
+class CohortTermQuestionUpdateView(RoleAccessRequiredMixin, DrawerFormMixin, UpdateView):
     model = TermQuestion
     pk_url_kwarg = "question_id"
     form_class = TermQuestionForm
@@ -623,7 +630,7 @@ class CohortTermQuestionDeleteView(RoleAccessRequiredMixin, DeleteView):
         return redirect("cohort_term_detail", cohort_id=self.cohort.pk, term_id=self.term.pk)
 
 
-class QuestionResponseReviewView(RoleAccessRequiredMixin, View):
+class QuestionResponseReviewView(RoleAccessRequiredMixin, DrawerResponseMixin, View):
     http_method_names = ["post"]
     permission_resource = "questions"
     permission_action = "update"
@@ -660,6 +667,8 @@ class QuestionResponseReviewView(RoleAccessRequiredMixin, View):
                 },
             )
             messages.success(request, f"Review for {resp.user.get_full_name() or resp.user.username} saved.")
+        elif self.is_drawer_request():
+            return self.drawer_errors(form)
         else:
             errors = "; ".join([f"{f}: {e[0]}" for f, e in form.errors.items()])
             messages.error(request, f"Failed to save review: {errors}")

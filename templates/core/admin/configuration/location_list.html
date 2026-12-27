@@ -8,7 +8,7 @@
 {% block page_content %}
 {% page_header eyebrow="Configuration" title="Locations" description="Manage the places where each program operates." %}
     {% include "components/table_filters.html" with table_id="locations-table" fields="Program,Status" only %}
-    <a href="{% url 'location_create' %}" class="button button--primary"><i class="fi fi-rr-plus" aria-hidden="true"></i> Add location</a>
+    <a href="{% url 'location_create' %}" data-form-drawer class="button button--primary"><i class="fi fi-rr-plus" aria-hidden="true"></i> Add location</a>
 {% endpage_header %}
 
 {% data_table id="locations-table" empty="No locations yet. Add the first location to continue." %}

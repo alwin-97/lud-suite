@@ -16,6 +16,7 @@ from core.models import (
     log_change,
 )
 from core.permissions import audience_filter, can_manage_user_activity_report, report_cohort_ids
+from core.views.mixins import DrawerFormMixin
 
 
 class UserActivityReportDetailView(DetailView):
@@ -149,7 +150,7 @@ class UserActivityReportDetailView(DetailView):
         return context
 
 
-class UserActivityReportCreateView(CreateView):
+class UserActivityReportCreateView(DrawerFormMixin, CreateView):
     """Prepare and submit a new activity report for a participant."""
 
     model = UserActivityReport
@@ -226,7 +227,7 @@ class UserActivityReportCreateView(CreateView):
         return context
 
 
-class UserActivityReportUpdateView(UpdateView):
+class UserActivityReportUpdateView(DrawerFormMixin, UpdateView):
     """Edit an existing user activity report."""
 
     model = UserActivityReport
@@ -322,7 +323,7 @@ class UserActivityReportDeleteView(DeleteView):
         return redirect("user_activity_report", user_id=self.target_user.pk)
 
 
-class UserActivityReportReviewView(UpdateView):
+class UserActivityReportReviewView(DrawerFormMixin, UpdateView):
     """Leader or Admin evaluation and feedback on a submitted activity report."""
 
     model = UserActivityReport

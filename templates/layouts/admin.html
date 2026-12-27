@@ -1,7 +1,7 @@
 {% extends "layouts/base.html" %}
 {% load static nav %}
 
-{% block title_prefix %}Let Us Dream Admin{% endblock %}
+{% block title_prefix %}Let Us Dream {% if user.is_platform_admin %}Admin{% else %}Workspace{% endif %}{% endblock %}
 
 {% block styles %}
     <link rel="stylesheet" href="{% static 'css/base.css' %}">
@@ -29,7 +29,13 @@
 
 {% block body %}
     {% include "components/forms/drawer_shell.html" %}
-    {% include "components/shell/app_bar.html" with user=user csrf_token=csrf_token subtitle="Admin" home_url=home_url|default:"" only %}
+    {% include "components/confirm_dialog.html" only %}
+    {% if user.is_platform_admin %}
+        {% include "components/shell/app_bar.html" with user=user csrf_token=csrf_token subtitle="Admin" home_url=home_url|default:"" only %}
+    {% else %}
+        {% url 'workspace_home' as workspace_url %}
+        {% include "components/shell/app_bar.html" with user=user csrf_token=csrf_token subtitle="Workspace" home_url=workspace_url only %}
+    {% endif %}
 
     <div class="admin-shell">
         {% admin_sidebar %}

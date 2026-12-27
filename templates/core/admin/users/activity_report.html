@@ -14,14 +14,20 @@
 {% block page_content %}
 {% page_header eyebrow="Participant Dossier &amp; Evaluation" title="Activity Report: "|add:target_user.get_full_name|default:target_user.email description=target_user.email %}
     <div class="u-flex u-gap-0-5 u-wrap page-heading-actions btn-no-print">
-        <a href="{% url 'platform_user_list' %}" class="button button--secondary">
-            <i class="fi fi-rr-arrow-left" aria-hidden="true"></i> All users
-        </a>
+        {% if user.is_platform_admin %}
+            <a href="{% url 'platform_user_list' %}" class="button button--secondary">
+                <i class="fi fi-rr-arrow-left" aria-hidden="true"></i> All users
+            </a>
+        {% else %}
+            <a href="{% url 'workspace_home' %}" class="button button--secondary">
+                <i class="fi fi-rr-arrow-left" aria-hidden="true"></i> My workspace
+            </a>
+        {% endif %}
         <button type="button" data-print-report class="button button--secondary">
             <i class="fi fi-rr-print" aria-hidden="true"></i> Print / PDF Report
         </button>
         {% if can_create %}
-            <a href="{% url 'user_activity_report_create' target_user.pk %}{% if selected_cohort %}?cohort={{ selected_cohort }}{% endif %}{% if selected_term %}&amp;term={{ selected_term }}{% endif %}" class="button button--primary">
+            <a href="{% url 'user_activity_report_create' target_user.pk %}{% if selected_cohort %}?cohort={{ selected_cohort }}{% endif %}{% if selected_term %}{% if selected_cohort %}&amp;{% else %}?{% endif %}term={{ selected_term }}{% endif %}" data-form-drawer class="button button--primary">
                 <i class="fi fi-rr-plus" aria-hidden="true"></i> Prepare Activity Report
             </a>
         {% endif %}
@@ -151,7 +157,7 @@
                             </td>
                             <td class="u-table-cell u-text-align-right u-white-space-nowrap btn-no-print">
                                 {% if act.cohort_id in create_ids %}
-                                    <a href="{% url 'user_activity_report_create' target_user.pk %}?cohort={{ act.cohort.pk }}&amp;term={{ act.term.pk }}&amp;activity={{ act.pk }}" class="button button--secondary button--sm" title="Prepare report for this milestone">
+                                    <a href="{% url 'user_activity_report_create' target_user.pk %}?cohort={{ act.cohort.pk }}&amp;term={{ act.term.pk }}&amp;activity={{ act.pk }}" data-form-drawer class="button button--secondary button--sm" title="Prepare report for this milestone">
                                         <i class="fi fi-rr-plus" aria-hidden="true"></i> Report
                                     </a>
                                 {% endif %}
@@ -177,7 +183,7 @@
         </div>
         {% if can_create %}
             <div class="page-heading-actions btn-no-print">
-                <a href="{% url 'user_activity_report_create' target_user.pk %}{% if selected_cohort %}?cohort={{ selected_cohort }}{% endif %}" class="button button--primary button--sm">
+                <a href="{% url 'user_activity_report_create' target_user.pk %}{% if selected_cohort %}?cohort={{ selected_cohort }}{% endif %}" data-form-drawer class="button button--primary button--sm">
                     <i class="fi fi-rr-plus" aria-hidden="true"></i> Prepare Activity Report
                 </a>
             </div>
@@ -212,12 +218,12 @@
                         {# Actions #}
                         <div class="u-row-center u-gap-0-5 btn-no-print">
                             {% if rep.can_review and rep.status != 'approved' %}
-                                <a href="{% url 'user_activity_report_review' target_user.pk rep.pk %}" class="button button--secondary button--sm">
+                                <a href="{% url 'user_activity_report_review' target_user.pk rep.pk %}" data-form-drawer class="button button--secondary button--sm">
                                     <i class="fi fi-rr-check" aria-hidden="true"></i> Review / Evaluate
                                 </a>
                             {% endif %}
                             {% if rep.can_edit %}
-                                <a href="{% url 'user_activity_report_edit' target_user.pk rep.pk %}" class="button button--secondary button--sm">
+                                <a href="{% url 'user_activity_report_edit' target_user.pk rep.pk %}" data-form-drawer class="button button--secondary button--sm">
                                     <i class="fi fi-rr-pencil" aria-hidden="true"></i> Edit
                                 </a>
                             {% endif %}

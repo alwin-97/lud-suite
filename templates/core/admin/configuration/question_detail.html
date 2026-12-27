@@ -10,7 +10,7 @@
         <i class="fi fi-rr-arrow-left" aria-hidden="true"></i> Back to {{ term.name }}
     </a>
     {% if can_manage %}
-        <a href="{% url 'cohort_term_question_edit' cohort.pk term.pk question.pk %}" class="button button--secondary">
+        <a href="{% url 'cohort_term_question_edit' cohort.pk term.pk question.pk %}" data-form-drawer class="button button--secondary">
             <i class="fi fi-rr-pencil" aria-hidden="true"></i> Edit question
         </a>
     {% endif %}
@@ -124,38 +124,11 @@
             </div>
         </div>
 
-        <details class="u-mt-1">
-            <summary class="u-cursor-pointer u-weight-600 u-color-blue">Update or edit your answer</summary>
-            <div class="u-mt-1 form-card form-card--wide">
-                <form method="post" enctype="multipart/form-data" class="admin-form">
-                    {% csrf_token %}
-                    {% if response_form.non_field_errors %}<div class="form-errors">{{ response_form.non_field_errors }}</div>{% endif %}
-                    <div class="form-grid">
-                        {% for field in response_form.visible_fields %}{{ field.as_field_group }}{% endfor %}
-                    </div>
-                    <div class="form-actions">
-                        <button type="submit" class="button button--primary">
-                            <i class="fi fi-rr-disk" aria-hidden="true"></i> Update answer
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </details>
+    {% endif %}
+    {% if my_response %}
+        {% include "components/forms/inline_drawer.html" with title="Update or edit your answer" form=response_form csrf_token=csrf_token only %}
     {% else %}
-        <div class="form-card form-card--wide">
-            <form method="post" enctype="multipart/form-data" class="admin-form">
-                {% csrf_token %}
-                {% if response_form.non_field_errors %}<div class="form-errors">{{ response_form.non_field_errors }}</div>{% endif %}
-                <div class="form-grid">
-                    {% for field in response_form.visible_fields %}{{ field.as_field_group }}{% endfor %}
-                </div>
-                <div class="form-actions">
-                    <button type="submit" class="button button--primary">
-                        <i class="fi fi-rr-paper-plane" aria-hidden="true"></i> Submit answer
-                    </button>
-                </div>
-            </form>
-        </div>
+        {% include "components/forms/inline_drawer.html" with title="Submit answer" form=response_form csrf_token=csrf_token only %}
     {% endif %}
 </section>
 {% endif %}
@@ -220,11 +193,11 @@
                     {% endif %}
 
                     {# Review Form #}
-                    <details>
-                        <summary class="u-cursor-pointer u-text-0-9 u-weight-600 u-color-blue">
+                    <details data-inline-drawer data-title="Review work by {{ resp.user.get_full_name|default:resp.user.username }}">
+                        <summary class="button button--secondary button--sm">
                             <i class="fi fi-rr-edit" aria-hidden="true"></i> Provide feedback / review
                         </summary>
-                        <form method="post" action="{% url 'question_response_review' cohort.pk term.pk question.pk resp.pk %}" class="u-mt-1 u-p-1 u-border-1px-solid-line u-border-radius-6px u-bg-surface admin-form">
+                        <form method="post" action="{% url 'question_response_review' cohort.pk term.pk question.pk resp.pk %}" class="form-card form-card--wide admin-form">
                             {% csrf_token %}
                             <div class="form-grid">
                                 <div class="form-field">

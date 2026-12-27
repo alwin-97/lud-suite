@@ -3,6 +3,7 @@ import re
 from django.test import SimpleTestCase
 from django.urls import reverse
 
+from core.models import CohortMembership, CustomUser, ScopeMembership, Term
 from core.navigation import ADMIN_NAV, NavItem
 from core.tests.base import PlatformTestCase
 
@@ -57,3 +58,47 @@ class SidebarRenderTests(PlatformTestCase):
     def test_users_pages_mark_users(self):
         labels, _ = self.active_labels(reverse("platform_user_create"))
         self.assertEqual([label.strip() for label in labels], ["Users"])
+
+
+class WorkspaceNavigationTests(PlatformTestCase):
+    def test_member_shell_on_dashboard_and_related_pages(self):
+        user = self.create_member()
+        self.client.force_login(user)
+        for url in (reverse("workspace_home"), reverse("resource_library"),
+                    reverse("user_activity_report", args=[user.pk])):
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertContains(response, 'aria-label="Workspace navigation"')
+                self.assertContains(response, 'id="sidebarToggle"')
+                self.assertContains(response, 'id="accountButton"')
+                self.assertContains(response, 'href="/workspace/" class="admin-brand"')
+                self.assertContains(response, 'href="/workspace/#reports"')
+                self.assertNotContains(response, 'href="/admin/users/"')
+                self.assertNotContains(response, 'href="/admin/configuration/"')
+                self.assertNotContains(response, 'href="/admin/audit-log/"')
+                self.assertNotContains(response, 'href="/workspace/#mentees"')
+
+    def test_multiple_roles_share_one_cohort_and_keep_role_shortcuts(self):
+        cohort = self.create_cohort()[2]
+        user = self.create_member(cohort=cohort, role=CohortMembership.MENTOR)
+        CohortMembership.objects.create(user=user, cohort=cohort, role=CohortMembership.SENIOR_MEMBER)
+        Term.objects.create(cohort=cohort, name="One shared term")
+        self.client.force_login(user)
+        response = self.client.get(reverse("workspace_home"))
+        self.assertContains(response, "One shared term", count=1)
+        self.assertContains(response, f'href="/workspace/#cohort-{cohort.pk}"', count=1)
+        self.assertContains(response, 'href="/workspace/#mentees"')
+        self.assertContains(response, 'href="/workspace/#mentorship"')
+        html = response.content.decode()
+        self.assertLess(html.index('href="/resources/"'), html.index('href="/admin/audit-log/"'))
+
+    def test_program_member_gets_groups_without_cohort_shortcuts(self):
+        user = CustomUser.objects.create_user(username="program-member")
+        ScopeMembership.objects.create(user=user, program=self.create_program(), role=CohortMembership.MENTOR)
+        self.client.force_login(user)
+        response = self.client.get(reverse("workspace_home"))
+        self.assertContains(response, "Program: DREAMS")
+        self.assertContains(response, 'href="/resources/"')
+        self.assertNotContains(response, "My cohorts")
+        self.assertNotContains(response, "My reports")
+        self.assertNotContains(response, "Prepare Activity Report")

@@ -10,7 +10,7 @@
         <i class="fi fi-rr-arrow-left" aria-hidden="true"></i> Back to {{ term.name }}
     </a>
     {% if can_manage %}
-        <a href="{% url 'cohort_term_task_edit' cohort.pk term.pk task.pk %}" class="button button--secondary">
+        <a href="{% url 'cohort_term_task_edit' cohort.pk term.pk task.pk %}" data-form-drawer class="button button--secondary">
             <i class="fi fi-rr-pencil" aria-hidden="true"></i> Edit task
         </a>
     {% endif %}
@@ -122,38 +122,11 @@
             </div>
         </div>
 
-        <details class="u-mt-1">
-            <summary class="u-cursor-pointer u-weight-600 u-color-blue">Update or resubmit your work</summary>
-            <div class="u-mt-1 form-card form-card--wide">
-                <form method="post" enctype="multipart/form-data" class="admin-form">
-                    {% csrf_token %}
-                    {% if submission_form.non_field_errors %}<div class="form-errors">{{ submission_form.non_field_errors }}</div>{% endif %}
-                    <div class="form-grid">
-                        {% for field in submission_form.visible_fields %}{{ field.as_field_group }}{% endfor %}
-                    </div>
-                    <div class="form-actions">
-                        <button type="submit" class="button button--primary">
-                            <i class="fi fi-rr-disk" aria-hidden="true"></i> Update submission
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </details>
+    {% endif %}
+    {% if my_submission %}
+        {% include "components/forms/inline_drawer.html" with title="Update or resubmit your work" form=submission_form csrf_token=csrf_token only %}
     {% else %}
-        <div class="form-card form-card--wide">
-            <form method="post" enctype="multipart/form-data" class="admin-form">
-                {% csrf_token %}
-                {% if submission_form.non_field_errors %}<div class="form-errors">{{ submission_form.non_field_errors }}</div>{% endif %}
-                <div class="form-grid">
-                    {% for field in submission_form.visible_fields %}{{ field.as_field_group }}{% endfor %}
-                </div>
-                <div class="form-actions">
-                    <button type="submit" class="button button--primary">
-                        <i class="fi fi-rr-paper-plane" aria-hidden="true"></i> Submit work
-                    </button>
-                </div>
-            </form>
-        </div>
+        {% include "components/forms/inline_drawer.html" with title="Submit work" form=submission_form csrf_token=csrf_token only %}
     {% endif %}
 </section>
 {% endif %}
@@ -223,11 +196,11 @@
                     {% endif %}
 
                     {# Review / Score Form #}
-                    <details>
-                        <summary class="u-cursor-pointer u-text-0-9 u-weight-600 u-color-blue">
+                    <details data-inline-drawer data-title="Review work by {{ sub.user.get_full_name|default:sub.user.username }}">
+                        <summary class="button button--secondary button--sm">
                             <i class="fi fi-rr-edit" aria-hidden="true"></i> Grade / Review this submission
                         </summary>
-                        <form method="post" action="{% url 'task_submission_review' cohort.pk term.pk task.pk sub.pk %}" class="u-mt-1 u-p-1 u-border-1px-solid-line u-border-radius-6px u-bg-surface admin-form">
+                        <form method="post" action="{% url 'task_submission_review' cohort.pk term.pk task.pk sub.pk %}" class="form-card form-card--wide admin-form">
                             {% csrf_token %}
                             <div class="form-grid">
                                 <div class="form-field">
@@ -241,7 +214,7 @@
                                 </div>
                                 <div class="form-field">
                                     <label class="form-label" for="id_score_{{ sub.pk }}">Score (Max {{ task.points }})</label>
-                                    <input type="number" step="0.5" max="{{ task.points }}" min="0" name="score" id="id_score_{{ sub.pk }}" class="form-control" value="{{ sub.score|default:'' }}" placeholder="e.g. 95">
+                                    <input type="number" step="0.5" max="{{ task.points }}" min="0" name="score" id="id_score_{{ sub.pk }}" class="form-control" value="{{ sub.score|default_if_none:'' }}" placeholder="e.g. 95">
                                 </div>
                                 <div class="form-field form-field--full">
                                     <label class="form-label" for="id_feedback_{{ sub.pk }}">Feedback &amp; Remarks</label>

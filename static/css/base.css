@@ -32,25 +32,25 @@ a {
 
 /* Buttons */
 .button {
-    min-height: 40px;
+    min-height: 44px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
     padding: 0.55rem 1.4rem;
     border: 1px solid transparent;
-    border-radius: 999px;
+    border-radius: var(--radius-full);
     font: inherit;
     font-size: 0.88rem;
     font-weight: 600;
     text-decoration: none;
     cursor: pointer;
-    transition: background-color 140ms ease, border-color 140ms ease;
+    transition: background-color 180ms var(--ease), box-shadow 180ms var(--ease), transform 160ms var(--ease);
 }
 
 .button .fi {
     flex-shrink: 0;
-    font-size: 16px;
+    font-size: 20px;
 }
 
 .button--primary {
@@ -63,13 +63,12 @@ a {
 }
 
 .button--secondary {
-    border-color: var(--line-strong);
     color: var(--green-dark);
-    background: var(--surface);
+    background: var(--green-faint);
 }
 
 .button--secondary:hover {
-    background: var(--green-faint);
+    background: var(--green-soft);
 }
 
 .text-link,
@@ -88,7 +87,7 @@ a {
 .text-link .fi,
 .text-button .fi {
     margin-right: 0.25rem;
-    font-size: 14px;
+    font-size: 18px;
     vertical-align: middle;
 }
 
@@ -98,4 +97,30 @@ a {
 
 .muted {
     color: var(--muted);
+}
+
+.button--sm {
+    min-height: 36px;
+    padding: 0.45rem 1rem;
+    font-size: 0.83rem;
+}
+
+.button--primary:hover {
+    box-shadow: var(--elevation-1);
+}
+
+:is(.button, .icon-button, .account-button, .sidebar-link, .sidebar-sublink):active {
+    transform: scale(.97);
+}
+
+.button:disabled {
+    color: var(--muted);
+    background: var(--neutral-soft);
+    box-shadow: none;
+    cursor: not-allowed;
+}
+
+.text-link:hover, .text-button:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
 }

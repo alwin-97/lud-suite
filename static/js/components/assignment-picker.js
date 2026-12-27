@@ -1,7 +1,7 @@
 // Program -> location -> cohort role picker (components/forms/assignment_picker.html).
 // All checkboxes stay in the form; only the chosen location's group is shown.
 (function () {
-    document.querySelectorAll('[data-assignment-picker]').forEach(function (picker) {
+    function initialize(picker) {
         var program = picker.querySelector('[data-picker-program]');
         var location = picker.querySelector('[data-picker-location]');
         if (!program || !location) { return; }
@@ -54,5 +54,10 @@
         picker.addEventListener('change', function (event) {
             if (event.target.matches('input[data-picker-summary]')) { updateSummary(); }
         });
+    }
+
+    document.querySelectorAll('[data-assignment-picker]').forEach(initialize);
+    document.addEventListener('drawer:rendered', function (event) {
+        event.target.querySelectorAll('[data-assignment-picker]').forEach(initialize);
     });
 })();

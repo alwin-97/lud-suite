@@ -14,7 +14,7 @@
         <a href="{{ detail_url }}" class="button button--secondary">View {{ scope_type }}</a>
     {% endif %}
     <a href="{% if user.is_platform_admin %}{% url 'admin_dashboard' %}{% else %}{% url 'workspace_home' %}{% endif %}" class="button button--secondary">My workspace</a>
-    {% if can_upload %}<a href="#add-resources" class="button button--primary">Add resources</a>{% endif %}
+    {% if can_upload %}<a href="{{ library_url }}#add-resources" data-resource-drawer class="button button--primary">Add resources</a>{% endif %}
 {% endpage_header %}
 {% endif %}
 
@@ -27,7 +27,7 @@
 </details>
 
 {% if can_upload %}
-<section id="add-resources" class="section-block">
+<section id="add-resources" class="section-block"{% if not in_drawer and not upload_form.errors %} data-upload-fallback{% endif %}>
     <h2>Add resources</h2>
     <p class="muted">Resources are shared with active members at the selected level and in its child groups.</p>
     <div class="form-card form-card--wide">

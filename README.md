@@ -3,7 +3,7 @@
 This repository is the clean foundation for the new Let Us Dream platform. It
 currently contains only:
 
-- administrator authentication by email/password;
+- username or email and password sign-in for administrators and authorized platform users;
 - Google authentication for all pre-authorized platform users;
 - a protected administrator dashboard and configuration portal;
 - reusable locations, chapters, and three-year cohorts;
@@ -55,13 +55,17 @@ For deployed environments, set `DJANGO_SECRET_KEY`, `DJANGO_DEBUG=false`, and
 `DJANGO_ALLOWED_HOSTS` (a comma-separated host list). The defaults are intended
 for local development only.
 
-## Google authentication
+## Authentication
 
-Google sign-in is provided through `django-allauth`. Configure the Google
-provider and credentials in Django administration. For security, a Google email
-must already belong to an active administrator or to a user with at least one
-active cohort-role assignment; public account creation is disabled. Password
-authentication is retained only as an administrator fallback.
+Administrators can set a username and password in **Users → Add user** or
+**Edit access**. The username defaults to the email address. Leaving both password
+fields blank keeps an existing password unchanged. New users without a password
+can sign in with Google once the provider is configured in Django administration.
+
+Both methods require an active account and either administrator access or an
+active membership in an active program, location, chapter or cohort. Public
+signup is disabled. Administrators land on the dashboard and members in their
+workspace.
 
 ## Tests
 

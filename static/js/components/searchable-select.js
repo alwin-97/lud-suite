@@ -1,12 +1,13 @@
 // Turns every select[data-searchable] into a type-to-filter dropdown.
 // The native <select> stays in the form (hidden) and keeps the real value.
 (function () {
-    function enhance(select, index) {
+    var nextId = 0;
+    function enhance(select) {
         var wrapper = document.createElement('div');
         wrapper.className = 'searchable-select';
         var input = document.createElement('input');
         var list = document.createElement('ul');
-        var listId = 'searchable-list-' + index;
+        var listId = 'searchable-list-' + nextId++;
         var options = Array.from(select.options).filter(function (option) { return option.value !== ''; });
         var placeholder = 'Search…';
         var active = -1;
@@ -22,7 +23,7 @@
         input.setAttribute('aria-autocomplete', 'list');
         if (select.id) {
             input.id = 'searchable-' + select.id;
-            var label = document.querySelector('label[for="' + select.id + '"]');
+            var label = (select.form || document).querySelector('label[for="' + select.id + '"]');
             if (label) { label.setAttribute('for', input.id); }
         }
         select.required = false;
@@ -148,4 +149,7 @@
     }
 
     document.querySelectorAll('select[data-searchable]').forEach(enhance);
+    document.addEventListener('drawer:rendered', function (event) {
+        event.target.querySelectorAll('select[data-searchable]').forEach(enhance);
+    });
 })();

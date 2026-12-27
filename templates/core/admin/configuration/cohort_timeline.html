@@ -12,7 +12,7 @@
 {% page_header eyebrow="Curriculum &amp; Timeline Planning" title=cohort.name|add:" Activity Timeline" description="Schedule and track activities, milestones, and deliverables across all terms for "|add:cohort.name %}
     <a href="{% url 'cohort_manage' cohort.pk %}" class="button button--secondary"><i class="fi fi-rr-arrow-left" aria-hidden="true"></i> Back to cohort</a>
     {% if can_create_activity %}
-        <a href="{% url 'cohort_activity_create' cohort.pk %}" class="button button--primary"><i class="fi fi-rr-plus" aria-hidden="true"></i> Plan activity</a>
+        <a href="{% url 'cohort_activity_create' cohort.pk %}" data-form-drawer class="button button--primary"><i class="fi fi-rr-plus" aria-hidden="true"></i> Plan activity</a>
     {% endif %}
 {% endpage_header %}
 
@@ -55,7 +55,7 @@
                         <i class="fi fi-rr-folder-open" aria-hidden="true"></i> Term resources ({{ term.resources.count }})
                     </a>
                     {% if can_create_activity %}
-                        <a href="{% url 'cohort_activity_create' cohort.pk %}?term={{ term.pk }}" class="button button--secondary button--sm">
+                        <a href="{% url 'cohort_activity_create' cohort.pk %}?term={{ term.pk }}" data-form-drawer class="button button--secondary button--sm">
                             <i class="fi fi-rr-plus" aria-hidden="true"></i> Add activity
                         </a>
                     {% endif %}
@@ -74,7 +74,7 @@
                                 </div>
                                 <div class="u-row-center u-gap-0-5">
                                     {% if can_update_activity %}
-                                        <a href="{% url 'cohort_activity_edit' cohort.pk activity.pk %}" class="button button--secondary button--sm">
+                                        <a href="{% url 'cohort_activity_edit' cohort.pk activity.pk %}" data-form-drawer class="button button--secondary button--sm">
                                             <i class="fi fi-rr-pencil" aria-hidden="true"></i> Edit
                                         </a>
                                     {% endif %}
@@ -105,7 +105,7 @@
         </section>
     {% empty %}
         <div class="form-card">
-            <p class="muted">No terms exist for this cohort yet. <a href="{% url 'cohort_term_create' cohort.pk %}">Create terms</a> first to plan the cohort's activity timeline.</p>
+            <p class="muted">No terms exist for this cohort yet. <a href="{% url 'cohort_term_create' cohort.pk %}" data-form-drawer>Create terms</a> first to plan the cohort's activity timeline.</p>
         </div>
     {% endfor %}
 </div>

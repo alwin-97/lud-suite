@@ -11,7 +11,7 @@
     width: min(100%, 480px);
     padding: clamp(2rem, 6vw, 3rem) clamp(1.5rem, 5vw, 2.5rem);
     border: 1px solid var(--line);
-    border-radius: 16px;
+    border-radius: var(--radius-xl);
     background: var(--surface);
     text-align: center;
 }
@@ -65,7 +65,7 @@
 .status-detail {
     margin-top: 1.25rem;
     padding: 0.75rem 1rem;
-    border-radius: 8px;
+    border-radius: var(--radius-small);
     color: var(--danger);
     background: var(--danger-soft);
     font-size: 0.85rem;

@@ -10,7 +10,7 @@
 {% page_header eyebrow="Manage cohort" title=cohort.name description=program.name|add:" · "|add:cohort.chapter.name|add:" · "|add:cohort.chapter.location.name %}
     <a href="{% url 'cohort_list' %}" class="button button--secondary"><i class="fi fi-rr-arrow-left" aria-hidden="true"></i> All cohorts</a>
     <a href="{% url 'cohort_timeline' cohort.pk %}" class="button button--secondary"><i class="fi fi-rr-time-forward" aria-hidden="true"></i> Activity timeline</a>
-    <a href="{% url 'cohort_edit' cohort.pk %}" class="button button--secondary"><i class="fi fi-rr-pencil" aria-hidden="true"></i> Edit cohort</a>
+    {% if user.is_platform_admin %}<a href="{% url 'cohort_edit' cohort.pk %}" data-form-drawer class="button button--secondary"><i class="fi fi-rr-pencil" aria-hidden="true"></i> Edit cohort</a>{% endif %}
 {% endpage_header %}
 {% if cohort.description %}<p class="muted">{{ cohort.description }}</p>{% endif %}
 
@@ -46,7 +46,7 @@
         </div>
         {% if can_create_term %}
             <div class="page-heading-actions">
-                <a href="{% url 'cohort_term_create' cohort.pk %}" class="button button--primary"><i class="fi fi-rr-plus" aria-hidden="true"></i> Add term</a>
+                <a href="{% url 'cohort_term_create' cohort.pk %}" data-form-drawer class="button button--primary"><i class="fi fi-rr-plus" aria-hidden="true"></i> Add term</a>
             </div>
         {% endif %}
     </div>
@@ -79,7 +79,7 @@
                     <div class="term-card-actions">
                         <a href="{% url 'cohort_term_detail' cohort.pk term.pk %}" class="button button--secondary button--sm"><i class="fi fi-rr-folder-open" aria-hidden="true"></i> View &amp; Manage</a>
                         {% if can_update_term %}
-                            <a href="{% url 'cohort_term_edit' cohort.pk term.pk %}" class="button button--secondary button--sm"><i class="fi fi-rr-pencil" aria-hidden="true"></i> Edit</a>
+                            <a href="{% url 'cohort_term_edit' cohort.pk term.pk %}" data-form-drawer class="button button--secondary button--sm"><i class="fi fi-rr-pencil" aria-hidden="true"></i> Edit</a>
                         {% endif %}
                         {% if can_delete_term %}
                             <form method="post" action="{% url 'cohort_term_delete' cohort.pk term.pk %}" data-confirm="Delete this term and all attached resources?" class="u-inline">
@@ -98,24 +98,6 @@
     {% endif %}
 </section>
 
-{% if can_create_member %}
-<section class="section-block">
-    {% include "components/section_heading.html" with eyebrow="Access" title="Add a member" only %}
-    <div class="form-card form-card--wide">
-        <form method="post" class="admin-form">
-            {% csrf_token %}
-            {% if form.non_field_errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}
-            <div class="form-grid">
-                {% for field in form.visible_fields %}{{ field.as_field_group }}{% endfor %}
-            </div>
-            <div class="form-actions">
-                <button type="submit" class="button button--primary"><i class="fi fi-rr-plus" aria-hidden="true"></i> Add member</button>
-            </div>
-        </form>
-    </div>
-</section>
-{% endif %}
-
 <section class="section-block">
     <div class="section-heading">
         <div>
@@ -123,6 +105,9 @@
             <h2>Members</h2>
         </div>
         <div class="page-heading-actions">
+            {% if can_create_member %}
+                {% include "components/forms/inline_drawer.html" with title="Add member" form=form csrf_token=csrf_token only %}
+            {% endif %}
             {% include "components/table_filters.html" with table_id="members-table" fields="Role,Status" only %}
         </div>
     </div>
@@ -137,7 +122,7 @@
                     <td class="table-actions">
                         <a href="{% url 'user_activity_report' membership.user.pk %}?cohort={{ cohort.pk }}" class="text-button" title="View &amp; Prepare Activity Report"><i class="fi fi-rr-document-signed" aria-hidden="true"></i> Activity Report</a>
                         {% if can_update_member %}
-                            <a href="{% url 'cohort_member_reallocate' cohort.pk membership.pk %}" class="text-button" title="Reallocate role or cohort"><i class="fi fi-rr-user-arrows-swap" aria-hidden="true"></i> Reallocate</a>
+                            <a href="{% url 'cohort_member_reallocate' cohort.pk membership.pk %}" data-form-drawer class="text-button" title="Reallocate role or cohort"><i class="fi fi-rr-user-arrows-swap" aria-hidden="true"></i> Reallocate</a>
                             <form method="post" action="{% url 'cohort_member_toggle' cohort.pk membership.pk %}">
                                 {% csrf_token %}
                                 <button type="submit" class="text-button"><i class="fi fi-rr-{% if membership.is_active %}pause{% else %}play{% endif %}" aria-hidden="true"></i> {% if membership.is_active %}Deactivate{% else %}Activate{% endif %}</button>
@@ -166,23 +151,11 @@
             <p class="eyebrow">Mentorship</p>
             <h2>Mentor — Mentee Allocations ({{ mentor_assignments|length }})</h2>
         </div>
+        {% if can_update_member %}
+            {% url 'cohort_mentor_allocate' cohort.pk as allocate_url %}
+            {% include "components/forms/inline_drawer.html" with title="Allocate Mentee to Mentor" form=mentor_assignment_form action=allocate_url csrf_token=csrf_token only %}
+        {% endif %}
     </div>
-
-    {% if can_update_member or can_create_member %}
-        <div class="u-mb-1-5 form-card form-card--wide">
-            <form method="post" action="{% url 'cohort_mentor_allocate' cohort.pk %}" class="admin-form">
-                {% csrf_token %}
-                <div class="form-grid">
-                    {% for field in mentor_assignment_form.visible_fields %}{{ field.as_field_group }}{% endfor %}
-                </div>
-                <div class="form-actions">
-                    <button type="submit" class="button button--primary button--sm">
-                        <i class="fi fi-rr-user-add" aria-hidden="true"></i> Allocate Mentee to Mentor
-                    </button>
-                </div>
-            </form>
-        </div>
-    {% endif %}
 
     {% if mentor_assignments %}
         <div class="u-stack u-gap-0-75">
@@ -224,7 +197,7 @@
         </div>
     {% else %}
         <div class="form-card">
-            <p class="muted">No individual mentor-mentee pairings allocated in this cohort yet. Use the form above to pair mentors with their mentees.</p>
+            <p class="muted">No individual mentor-mentee pairings allocated in this cohort yet.</p>
         </div>
     {% endif %}
 </section>

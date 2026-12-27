@@ -5,6 +5,7 @@
 {% block body_class %}login-page{% endblock %}
 
 {% block styles %}
+    <link rel="stylesheet" href="{% static 'css/base.css' %}">
     <link rel="stylesheet" href="{% static 'css/pages/login.css' %}">
     <link rel="stylesheet" href="{% static 'css/footer.css' %}">
 {% endblock %}
@@ -14,25 +15,23 @@
     <section class="login-intro" aria-labelledby="welcome-title">
         {% include "components/brand_mark.html" with variant="login" only %}
         <div>
-            <p class="eyebrow">Application portal</p>
             <h1 id="welcome-title">One community. Shared progress.</h1>
             <p class="intro-copy">
-                Sign in to access your Let Us Dream workspace. Administrators can
-                configure chapters, cohorts, and user access from their dashboard.
+                Access your cohorts, learning materials and activity reports in one place.
             </p>
         </div>
-        <p class="intro-footnote">Authorized users only</p>
     </section>
 
     <section class="login-panel" aria-labelledby="sign-in-title">
         <div class="login-card">
+            <div class="login-mobile-brand">{% include "components/brand_mark.html" with variant="login" only %}</div>
             <p class="eyebrow">Welcome back</p>
             <h2 id="sign-in-title">Sign in to your account</h2>
             <p class="login-copy">
                 {% if google_login_enabled %}
-                    Continue with the Google account registered by your administrator.
+                    Use the account registered by your administrator.
                 {% else %}
-                    Use your administrator credentials to continue.
+                    Enter your username or email and password.
                 {% endif %}
             </p>
 
@@ -44,34 +43,41 @@
                     <img src="{% static 'images/icons/g-logo.png' %}" alt="">
                     <span>Continue with Google</span>
                 </a>
-                <p class="google-help">Use the Google account approved for this platform.</p>
             {% else %}
                 <div class="provider-notice">
-                    Google sign-in has not been configured yet. Use the administrator
-                    credentials below.
+                    Google sign-in has not been configured yet.
                 </div>
             {% endif %}
 
             <details class="credential-fallback" {% if not google_login_enabled or request.GET.method == "password" %}open{% endif %}>
                 <summary>
-                    <span>Signin with Username &amp; Password</span>
+                    <i class="fi fi-rr-lock" aria-hidden="true"></i>
+                    <span>Sign in with a password</span>
+                    <i class="fi fi-rr-angle-small-down" aria-hidden="true"></i>
                 </summary>
 
                 <form method="post" class="login-form">
                     {% csrf_token %}
-                    <label for="email">Email address</label>
-                    <input id="email" name="email" type="email" autocomplete="email" required>
+                    <label for="username">Username or email</label>
+                    <input id="username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required>
 
                     <label for="password">Password</label>
-                    <input id="password" name="password" type="password" autocomplete="current-password" required>
+                    <div class="password-field">
+                        <input id="password" name="password" type="password" autocomplete="current-password" required>
+                        <button type="button" class="password-toggle" aria-label="Show password" aria-controls="password" hidden>
+                            <i class="fi fi-rr-eye" aria-hidden="true"></i>
+                        </button>
+                    </div>
 
-                    <button type="submit" class="primary-button">Sign in with password</button>
+                    <button type="submit" class="button button--primary">Sign in with password</button>
                 </form>
             </details>
-
         </div>
-
-        {% include "components/shell/site_footer.html" with APP_VERSION=APP_VERSION only %}
     </section>
 </main>
+{% include "components/shell/site_footer.html" with APP_VERSION=APP_VERSION only %}
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'js/components/password-toggle.js' %}"></script>
 {% endblock %}

@@ -34,6 +34,26 @@
         setExpandedLabel();
     });
 
+    // Highlight deep links within the member dashboard, including browser history.
+    var links = Array.from(document.querySelectorAll('.sidebar-nav a')).filter(function (link) {
+        return link.pathname === window.location.pathname;
+    });
+    if (links.some(function (link) { return link.hash; })) {
+        function updateSection() {
+            var selected = links.find(function (link) { return link.hash === location.hash; })
+                || links.find(function (link) { return !link.hash; });
+            links.forEach(function (link) {
+                link.classList.toggle('active', link === selected);
+                if (link === selected) link.setAttribute('aria-current', link.hash ? 'location' : 'page');
+                else link.removeAttribute('aria-current');
+            });
+            var group = selected && selected.closest('.sidebar-group');
+            if (group) group.querySelector('.sidebar-group-link').classList.add('active');
+        }
+        updateSection();
+        window.addEventListener('hashchange', updateSection);
+    }
+
     document.querySelectorAll('.sidebar-group-toggle').forEach(function (groupToggle) {
         groupToggle.addEventListener('click', function () {
             var group = groupToggle.closest('.sidebar-group');

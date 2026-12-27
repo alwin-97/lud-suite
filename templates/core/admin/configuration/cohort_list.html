@@ -8,7 +8,7 @@
 {% block page_content %}
 {% page_header eyebrow="Configuration" title="Cohorts" description="Set a start and end date for each cohort; the end date defaults to the program's cohort length." %}
     {% include "components/table_filters.html" with table_id="cohorts-table" fields="Program,Location,Chapter,Status" only %}
-    <a href="{% url 'cohort_create' %}" class="button button--primary"><i class="fi fi-rr-plus" aria-hidden="true"></i> Add cohort</a>
+    <a href="{% url 'cohort_create' %}" data-form-drawer class="button button--primary"><i class="fi fi-rr-plus" aria-hidden="true"></i> Add cohort</a>
 {% endpage_header %}
 
 {% data_table id="cohorts-table" empty="No cohorts yet." %}

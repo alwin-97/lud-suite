@@ -1,5 +1,7 @@
 from django.db.models import Prefetch
 from django.db import transaction
+from django.utils.decorators import method_decorator
+from django.views.decorators.debug import sensitive_post_parameters
 from django.views.generic import ListView
 
 from core.forms import PlatformUserForm
@@ -10,7 +12,7 @@ from core.views.mixins import AdminCreateView, AdminUpdateView
 
 def platform_users():
     """Users managed on these pages: never platform admins or superusers."""
-    return CustomUser.objects.exclude(role=CustomUser.ADMIN).filter(is_superuser=False)
+    return CustomUser.objects.exclude(role=CustomUser.ADMIN).filter(is_superuser=False, is_staff=False)
 
 
 class PlatformUserListView(AdminRequiredMixin, ListView):
@@ -37,9 +39,13 @@ class PlatformUserFormMixin:
     form_class = PlatformUserForm
     list_url_name = "platform_user_list"
     eyebrow = "Access management"
-    description = "The email must match the Google account this person will use."
+    description = "Set a password to enable username or email sign-in. For Google sign-in, use the registered Google email."
     submit_label = "Save user"
     form_layout = "grid"
+
+    @method_decorator(sensitive_post_parameters("password1", "password2"))
+    def post(self, request, *args, **kwargs):
+        return super().post(request, *args, **kwargs)
 
     def get_form_kwargs(self):
         kwargs = super().get_form_kwargs()
@@ -48,7 +54,7 @@ class PlatformUserFormMixin:
 
     @transaction.atomic
     def form_valid(self, form):
-        previous = CustomUser.objects.filter(pk=form.instance.pk).values("is_active", "email", "first_name", "last_name").first()
+        previous = CustomUser.objects.filter(pk=form.instance.pk).values("is_active", "username", "email", "first_name", "last_name").first()
         response = super().form_valid(form)
         if previous:
             changes = {name: {"before": before, "after": getattr(self.object, name)}
@@ -64,7 +70,7 @@ class PlatformUserFormMixin:
 
 
 class PlatformUserCreateView(PlatformUserFormMixin, AdminCreateView):
-    success_message = "User provisioned successfully. They can now sign in with Google."
+    success_message = "User provisioned successfully."
 
 
 class PlatformUserUpdateView(PlatformUserFormMixin, AdminUpdateView):

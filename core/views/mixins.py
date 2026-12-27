@@ -1,7 +1,7 @@
 """Shared behaviour for admin CRUD views. Resource views stay explicit, thin
 subclasses (see core/views/configuration.py) so each one is easy to grep."""
 from django.contrib import messages
-from django.http import JsonResponse
+from django.http import HttpResponseRedirect, JsonResponse
 from django.db import transaction
 from django.db.models.deletion import ProtectedError
 from django.shortcuts import redirect
@@ -11,7 +11,34 @@ from django.views.generic import CreateView, DeleteView, UpdateView
 from core.permissions import AdminRequiredMixin
 
 
-class AdminFormMixin(AdminRequiredMixin):
+class DrawerResponseMixin:
+    """Keep successful saves on the originating page, after access checks."""
+
+    def is_drawer_request(self):
+        return self.request.headers.get("X-Form-Drawer") == "true"
+
+    def dispatch(self, request, *args, **kwargs):
+        response = super().dispatch(request, *args, **kwargs)
+        if request.method == "POST" and self.is_drawer_request() and isinstance(response, HttpResponseRedirect):
+            return JsonResponse({"saved": True})
+        return response
+
+    def drawer_errors(self, form):
+        # Keep inline inputs (including selected files) in the browser.
+        errors = list(form.non_field_errors())
+        for field in form:
+            errors.extend(f"{field.label}: {message}" for message in field.errors)
+        return JsonResponse({"errors": errors})
+
+
+class DrawerFormMixin(DrawerResponseMixin):
+    def get_template_names(self):
+        if self.is_drawer_request():
+            return ["components/forms/drawer_form.html"]
+        return super().get_template_names()
+
+
+class AdminFormMixin(AdminRequiredMixin, DrawerFormMixin):
     """Create/update page rendered by core/admin/form.html.
 
     Subclasses set model, form_class and list_url_name; page copy comes from
@@ -39,17 +66,6 @@ class AdminFormMixin(AdminRequiredMixin):
                 prefix="members", scope=getattr(self, "object", None),
             )
         return self.members_form
-
-    def is_drawer_request(self):
-        return (
-            self.model._meta.model_name in {"program", "location", "chapter", "cohort"}
-            and self.request.headers.get("X-Form-Drawer") == "true"
-        )
-
-    def get_template_names(self):
-        if self.is_drawer_request():
-            return ["components/forms/drawer_form.html"]
-        return super().get_template_names()
 
     def verbose_name(self):
         return self.model._meta.verbose_name
@@ -110,8 +126,6 @@ class AdminFormMixin(AdminRequiredMixin):
             details=audit_details,
         )
         messages.success(self.request, self.get_success_message())
-        if self.is_drawer_request():
-            return JsonResponse({"saved": True})
         return response
 
     def get_context_data(self, **kwargs):

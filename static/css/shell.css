@@ -32,7 +32,7 @@
 }
 
 .icon-button .fi {
-    font-size: 20px;
+    font-size: 24px;
 }
 
 .admin-brand {
@@ -46,8 +46,9 @@
 }
 
 .admin-brand img {
-    width: 44px;
-    height: 36px;
+    width: 52px;
+    height: 42px;
+    mix-blend-mode: multiply;
     flex: 0 0 auto;
     object-fit: contain;
 }
@@ -97,8 +98,8 @@
     display: grid;
     flex: 0 0 auto;
     place-items: center;
-    width: 34px;
-    height: 34px;
+    width: 38px;
+    height: 38px;
     border-radius: 50%;
     color: var(--on-brand);
     background: var(--green);
@@ -125,7 +126,7 @@
     border: 1px solid var(--line);
     border-radius: 24px;
     background: var(--surface);
-    box-shadow: 0 4px 16px rgba(28, 39, 51, 0.14);
+    box-shadow: var(--elevation-2);
     text-align: center;
 }
 
@@ -186,8 +187,8 @@ html.sidebar-collapsed .admin-sidebar {
 
 .sidebar-nav {
     display: grid;
-    gap: 2px;
-    padding: 0.5rem 1rem 1rem 0;
+    gap: 4px;
+    padding: 0.25rem 0.85rem 1rem;
 }
 
 .sidebar-link {
@@ -196,10 +197,11 @@ html.sidebar-collapsed .admin-sidebar {
     align-items: center;
     gap: 1.1rem;
     width: 100%;
-    height: 40px;
-    padding: 0 1rem 0 1.6rem;
+    height: 48px;
+    padding: 0 1.2rem;
+    transition: background-color 180ms var(--ease), transform 160ms var(--ease);
     border: 0;
-    border-radius: 0 999px 999px 0;
+    border-radius: var(--radius-full);
     color: var(--ink);
     font: inherit;
     font-size: 0.9rem;
@@ -229,7 +231,7 @@ html.sidebar-collapsed .admin-sidebar {
 }
 
 .sidebar-icon .fi {
-    font-size: 18px;
+    font-size: 22px;
 }
 
 .sidebar-label {
@@ -239,14 +241,14 @@ html.sidebar-collapsed .admin-sidebar {
 }
 
 html.sidebar-collapsed .sidebar-nav {
-    padding-right: 0;
+    padding-inline: 0;
     justify-items: center;
 }
 
 html.sidebar-collapsed .sidebar-link {
     justify-content: center;
     width: 56px;
-    height: 32px;
+    height: 40px;
     padding: 0;
     border-radius: 999px;
 }
@@ -324,12 +326,15 @@ html.sidebar-collapsed .sidebar-link:focus-visible::after {
     display: grid;
     gap: 2px;
     max-height: 0;
+    visibility: hidden;
     overflow: hidden;
     transition: max-height 200ms ease;
 }
 
 .sidebar-group.open .sidebar-submenu {
-    max-height: 200px;
+    visibility: visible;
+    max-height: max(200px, 40vh);
+    overflow-y: auto;
     margin-top: 2px;
 }
 
@@ -337,9 +342,10 @@ html.sidebar-collapsed .sidebar-link:focus-visible::after {
     display: flex;
     align-items: center;
     gap: 0.65rem;
-    height: 34px;
-    padding: 0 1rem 0 4.3rem;
-    border-radius: 0 999px 999px 0;
+    min-height: 38px;
+    overflow-wrap: anywhere;
+    padding: 0.4rem 1rem 0.4rem 3.7rem;
+    border-radius: var(--radius-full);
     color: var(--muted);
     font-size: 0.86rem;
     font-weight: 500;
@@ -367,7 +373,7 @@ html.sidebar-collapsed .sidebar-group-toggle {
     display: none;
 }
 
-html.sidebar-collapsed .sidebar-submenu {
+html.sidebar-collapsed .sidebar-group .sidebar-submenu {
     display: grid;
     position: absolute;
     left: calc(100% + 4px);
@@ -379,7 +385,7 @@ html.sidebar-collapsed .sidebar-submenu {
     border: 1px solid var(--line);
     border-radius: 12px;
     background: var(--surface);
-    box-shadow: 0 4px 16px rgba(28, 39, 51, 0.14);
+    box-shadow: var(--elevation-2);
     opacity: 0;
     visibility: hidden;
     transition: opacity 160ms ease, visibility 160ms;
@@ -416,7 +422,7 @@ html.sidebar-collapsed .sidebar-group-link:focus-visible::after {
     display: flex;
     flex: 1 0 auto;
     flex-direction: column;
-    border-radius: 16px;
+    border-radius: var(--radius-large);
     background: var(--surface);
 }
 
@@ -432,9 +438,9 @@ html.sidebar-collapsed .sidebar-group-link:focus-visible::after {
     top: var(--app-bar-height);
     z-index: 30;
     margin: -1.5rem calc(-1 * var(--content-padding)) 1.5rem;
-    padding: 1.25rem var(--content-padding) 1rem;
+    padding: 1.5rem var(--content-padding);
     border-bottom: 1px solid var(--line);
-    border-radius: 16px 16px 0 0;
+    border-radius: var(--radius-large) var(--radius-large) 0 0;
     background: var(--surface);
 }
 
@@ -447,7 +453,16 @@ html.sidebar-collapsed .sidebar-group-link:focus-visible::after {
     align-items: center;
     justify-content: flex-end;
     gap: 1rem;
-    margin-bottom: 0.5rem;
+}
+
+html:not(.page-context-minimized) .page-context-bar {
+    position: absolute;
+    top: 1rem;
+    right: 1rem;
+}
+
+html:not(.page-context-minimized) .page-heading {
+    padding-right: 2.5rem;
 }
 
 .page-context-toggle {
@@ -455,14 +470,18 @@ html.sidebar-collapsed .sidebar-group-link:focus-visible::after {
     align-items: center;
     gap: 0.35rem;
     flex-shrink: 0;
-    min-height: 32px;
-    padding: 0.35rem 0.65rem;
-    border-radius: 6px;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    color: var(--muted);
+    background: var(--hover);
+    border-radius: var(--radius-full);
 }
 
 .page-context-toggle .fi {
     margin: 0;
-    font-size: 1rem;
+    font-size: 1.35rem;
     transform: rotate(180deg);
 }
 
@@ -471,7 +490,7 @@ html.sidebar-collapsed .sidebar-group-link:focus-visible::after {
 }
 
 .page-context-toggle:hover {
-    background: var(--hover);
+    background: var(--surface-high);
 }
 
 .page-context-compact {
@@ -520,7 +539,7 @@ html.sidebar-collapsed .sidebar-group-link:focus-visible::after {
 
 .page-context .detail-nav a {
     padding: 0.35rem 0.6rem;
-    border-radius: 6px;
+    border-radius: var(--radius-full);
 }
 
 .page-context .detail-nav a[aria-current="location"] {
@@ -563,8 +582,8 @@ html.sidebar-collapsed .sidebar-group-link:focus-visible::after {
 }
 
 @media (max-width: 480px) {
-    .admin-brand-text {
-        display: none;
+    .admin-brand-text strong {
+        font-size: 1rem;
     }
 }
 
@@ -587,14 +606,14 @@ html.sidebar-collapsed .sidebar-group-link:focus-visible::after {
         }
 
     .sidebar-nav {
-            padding-right: 0;
+            padding-inline: 0;
             justify-items: center;
         }
 
     .sidebar-link {
             justify-content: center;
             width: 56px;
-            height: 32px;
+            height: 40px;
             padding: 0;
             border-radius: 999px;
         }
@@ -613,4 +632,61 @@ html.sidebar-collapsed .sidebar-group-link:focus-visible::after {
     .admin-main {
             padding-right: 0.5rem;
         }
+}
+
+.page-context-toggle [data-toggle-label] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+
+.sidebar-group-toggle .fi { font-size: 22px; }
+
+.sidebar-sublink.active {
+    color: var(--green-dark);
+    background: var(--green-faint);
+}
+
+/* Dashboard illustration stays clear of the heading and action slot. */
+html:not(.page-context-minimized) .dashboard-page .admin-content > .page-context {
+    padding-block: 2rem;
+    border-bottom: none;
+    background: var(--green-faint) url("../images/growth.svg") no-repeat right 3rem bottom / 19rem auto;
+}
+
+html:not(.page-context-minimized) .dashboard-page .page-heading {
+    padding-right: 22rem;
+    align-items: center;
+    gap: 1rem;
+}
+
+.dashboard-page .page-heading .eyebrow { color: var(--green); }
+
+@media (max-width: 1200px) {
+    html:not(.page-context-minimized) .dashboard-page .admin-content > .page-context {
+        background-size: 25% auto;
+        background-position: right 1.5rem bottom;
+    }
+    html:not(.page-context-minimized) .dashboard-page .page-heading { padding-right: 29%; }
+}
+
+@media (max-width: 900px), (max-height: 650px) {
+    html:not(.page-context-minimized) .dashboard-page .admin-content > .page-context {
+        padding-block: 1.25rem;
+        background-image: none;
+    }
+    html:not(.page-context-minimized) .dashboard-page .page-heading { padding-right: 2.25rem; }
+}
+
+@media (max-width: 640px) {
+    html:not(.page-context-minimized) .page-context-bar { top: 0.7rem; right: 0.7rem; }
+    html:not(.page-context-minimized) .page-heading,
+    html:not(.page-context-minimized) .dashboard-page .page-heading { padding-right: 0; }
+    .page-heading > div:first-child { padding-right: 2rem; }
+    .dashboard-page .page-heading > div > p:last-child { display: none; }
+    .page-context .page-heading--split > div:first-child { flex-basis: auto; }
+    html:not(.page-context-minimized) .dashboard-page .page-heading { align-items: stretch; }
+    .page-context-compact .page-context-kind { display: none; }
 }
