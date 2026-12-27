@@ -1,841 +1,1161 @@
-from django.db import models
-from django.contrib.auth.models import AbstractUser
+import calendar
+
 from django.conf import settings
-from django.core.validators import MaxValueValidator, MinValueValidator
-
-from core.roles import (
-    NOTIFICATION_TARGET_CHOICES,
-    REVIEWER_ROLES,
-    ROLE_CHOICES,
-    ROLE_KEYS,
-    ROLE_LABELS,
-)
+from django.contrib.auth.models import AbstractUser
+from django.core.validators import MinValueValidator
+from django.db import models
+from django.utils import timezone
+from core.storage import PrivateResourceStorage, resource_upload_path
 
 
-# -------------------- Custom User --------------------
+def add_months(start_date, months):
+    """Return the calendar date ``months`` after ``start_date``, clamping the day."""
+
+    index = start_date.year * 12 + start_date.month - 1 + months
+    year, month = divmod(index, 12)
+    month += 1
+    last_day = calendar.monthrange(year, month)[1]
+    return start_date.replace(year=year, month=month, day=min(start_date.day, last_day))
+
+
+# Filter applied to CohortMembership: the membership and everything above it
+# (cohort, chapter, location, program) must be active.
+ACTIVE_COHORT_CHAIN_FILTER = {
+    "is_active": True,
+    "chapter__is_active": True,
+    "chapter__location__is_active": True,
+    "chapter__location__program__is_active": True,
+}
+
+ACTIVE_MEMBERSHIP_FILTER = {
+    "is_active": True,
+    "cohort__is_active": True,
+    "cohort__chapter__is_active": True,
+    "cohort__chapter__location__is_active": True,
+    "cohort__chapter__location__program__is_active": True,
+}
+
+
 class CustomUser(AbstractUser):
-    ROLE_CHOICES = ROLE_CHOICES
-    ROLE_KEYS = ROLE_KEYS
+    """A person who can access the platform after being provisioned by an admin."""
 
-    role = models.CharField(max_length=20, choices=ROLE_CHOICES)
-    roles = models.JSONField(default=list, blank=True, help_text="All roles assigned to this user")
-    phone = models.CharField(max_length=20, blank=True, null=True)
-    profile_pic = models.ImageField(upload_to='profile_pics/', blank=True, null=True)
-    gender = models.CharField(max_length=20, blank=True, null=True)
-    date_of_birth = models.DateField(blank=True, null=True)
-    religion = models.CharField(max_length=50, blank=True, null=True)
-    permanent_address = models.TextField(blank=True, null=True)
-    institution = models.CharField(max_length=150, blank=True, null=True)
-    designation = models.CharField(max_length=100, blank=True, null=True)
+    ADMIN = "admin"
+    ROLE_CHOICES = (
+        ("", "Platform user"),
+        (ADMIN, "Administrator"),
+    )
 
-    # ManyToMany for mentors assigned to endorsers
-    mentors = models.ManyToManyField(
-        'self', blank=True, symmetrical=False, related_name='assigned_endorsers'
+    # Non-admin roles are assigned per cohort through CohortMembership. This
+    # field remains the explicit marker for platform administrators.
+    role = models.CharField(
+        max_length=20,
+        choices=ROLE_CHOICES,
+        blank=True,
+        default="",
     )
 
     def save(self, *args, **kwargs):
-        update_fields = kwargs.get("update_fields")
-        roles = list(self.roles or [])
-
-        if self.is_superuser and "admin" not in roles:
-            roles.append("admin")
-        if self.role and self.role not in roles:
-            roles.append(self.role)
-
-        if not self.role and self.is_superuser:
-            self.role = "admin"
-            if update_fields is not None:
-                kwargs["update_fields"] = set(update_fields) | {"role"}
-
-        if roles != list(self.roles or []):
-            self.roles = roles
-            if update_fields is not None:
-                kwargs["update_fields"] = set(kwargs["update_fields"]) | {"roles"}
-
+        if self.is_superuser:
+            self.role = self.ADMIN
         super().save(*args, **kwargs)
 
-    def has_role(self, role_name):
-        return role_name in (self.roles or [])
-
-    def get_roles_display(self):
-        return [ROLE_LABELS.get(r, r) for r in (self.roles or [])]
-
-    def get_role_pairs(self):
-        return [(r, ROLE_LABELS.get(r, r)) for r in (self.roles or [])]
+    @property
+    def is_platform_admin(self):
+        return self.is_active and (
+            self.is_staff or self.is_superuser or self.role == self.ADMIN
+        )
 
     @property
-    def is_reviewer_role(self):
-        return self.role in REVIEWER_ROLES
-
-    def __str__(self):
-        return f"{self.username} ({self.role})"
+    def is_authorized_user(self):
+        if not self.is_active:
+            return False
+        if self.is_platform_admin:
+            return True
+        return (
+            self.cohort_memberships.filter(**ACTIVE_MEMBERSHIP_FILTER).exists()
+            or self.scope_memberships.filter(is_active=True).filter(
+                models.Q(program__is_active=True)
+                | models.Q(location__is_active=True, location__program__is_active=True)
+                | models.Q(chapter__is_active=True, chapter__location__is_active=True,
+                           chapter__location__program__is_active=True)
+            ).exists()
+        )
 
     @property
-    def mentee_profile_safe(self):
-        try:
-            return self.mentee_profile
-        except Mentee.DoesNotExist:
-            return None
-
-
-# -------------------- Activity Model --------------------
-class Activity(models.Model):
-    ACTIVITY_CHOICES = [
-        ('YCLP-Class', 'YCLP-Class'),
-        ('DREAMS Summer Camp', 'DREAMS Summer Camp'),
-        ('DREAMS Follow-Up', 'DREAMS Follow-Up'),
-        ('Others', 'Others'),
-    ]
-
-    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
-    date = models.DateField()
-    duration = models.DecimalField(max_digits=4, decimal_places=2)
-    activity = models.CharField(max_length=255, choices=ACTIVITY_CHOICES, default='YCLP-Class')
-    other_activity = models.CharField(max_length=255, blank=True, null=True)
-    learnings = models.TextField(blank=True)
-    feedback = models.TextField(blank=True)
-    photo = models.ImageField(upload_to='photos/', blank=True, null=True)
-    remark = models.TextField(blank=True, null=True)
+    def active_role_codes(self):
+        if self.is_platform_admin:
+            return [self.ADMIN]
+        return list(
+            self.cohort_memberships.filter(**ACTIVE_MEMBERSHIP_FILTER)
+            .values_list("role", flat=True)
+            .distinct()
+            .order_by("role")
+        )
 
     def __str__(self):
-        return f"{self.user.username} - {self.activity} on {self.date}"
+        return self.get_full_name() or self.email or self.username
 
 
-# -------------------- Assignment Model --------------------
-class Assignment(models.Model):
-    endorser = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='assignments'
+class Program(models.Model):
+    """A Let Us Dream programme (e.g. DREAMS).
+
+    A program owns its own tree of locations, chapters and cohorts, and sets how
+    long its cohorts run. Platform roles are global (CustomUser.role); cohort
+    roles are local to one cohort, and therefore to one program.
+    """
+
+    name = models.CharField(max_length=150, unique=True)
+    description = models.TextField(blank=True)
+    duration_months = models.PositiveSmallIntegerField(
+        default=36,
+        validators=[MinValueValidator(1)],
+        help_text="How long each cohort runs, in months. The cohort end date is calculated from this.",
     )
-    mentor = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='mentorships'
-    )
+    is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
-
-    def __str__(self):
-        return f"{self.endorser} -> {self.mentor}"
-
-
-# -------------------- Notification --------------------
-class Notification(models.Model):
-    ROLE_CHOICES = NOTIFICATION_TARGET_CHOICES
-    message = models.TextField()
-    subject = models.CharField(max_length=200, blank=True)
-    target_group = models.CharField(max_length=20, choices=ROLE_CHOICES)
-    is_read = models.BooleanField(default=False)
-    created_at = models.DateTimeField(auto_now_add=True)
-    created_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='notifications'
-    )
-
-    def __str__(self):
-        return f"{self.target_group} - {self.message[:30]}"
-
-
-# -------------------- Mentor Profile / WorkSchedule --------------------
-class MentorProfile(models.Model):
-    user = models.OneToOneField(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="mentor_profile",
-        limit_choices_to={"role": "mentor"},
-    )
-    name = models.CharField(max_length=100)
-    email = models.EmailField()
-    register_no = models.CharField(max_length=50)
-    cls = models.CharField(max_length=50)
-    department = models.CharField(max_length=100, blank=True)
-    affiliation = models.CharField(max_length=150, blank=True)
-
-    def __str__(self):
-        return self.name
-
-
-
-
-class WorkSchedule(models.Model):
-    endorser = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='schedules')
-    mentors = models.ManyToManyField(settings.AUTH_USER_MODEL, related_name='mentor_schedules')
-    role = models.CharField(max_length=100)
-    due_date = models.DateField()
-    description = models.TextField()
-
-    def __str__(self):
-        return f"{self.endorser.username} - {self.role} due {self.due_date}"
-
-    @property
-    def assigned_users(self):
-        return self.mentors.all()
-
-    def assignment_summary(self):
-        assignments = list(self.assignments.all())
-        total = len(assignments)
-        completed = sum(1 for assignment in assignments if assignment.status == WorkScheduleAssignment.Status.COMPLETED)
-        in_progress = sum(1 for assignment in assignments if assignment.status == WorkScheduleAssignment.Status.IN_PROGRESS)
-        return {
-            "total": total,
-            "completed": completed,
-            "in_progress": in_progress,
-        }
-
-
-class WorkScheduleAssignment(models.Model):
-    class Status(models.TextChoices):
-        ASSIGNED = "assigned", "Assigned"
-        IN_PROGRESS = "in_progress", "In Progress"
-        COMPLETED = "completed", "Completed"
-        ON_HOLD = "on_hold", "On Hold"
-
-    work_schedule = models.ForeignKey(
-        WorkSchedule,
-        on_delete=models.CASCADE,
-        related_name="assignments",
-    )
-    assignee = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.CASCADE,
-        related_name="work_item_assignments",
-    )
-    status = models.CharField(max_length=20, choices=Status.choices, default=Status.ASSIGNED)
-    progress_note = models.TextField(blank=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ["work_schedule__due_date", "assignee__first_name", "assignee__username"]
-        unique_together = [("work_schedule", "assignee")]
+        ordering = ("name",)
 
-    def __str__(self):
-        return f"{self.work_schedule} -> {self.assignee} ({self.get_status_display()})"
-
-
-# -------------------- DIP Mentee Tracker --------------------
-class ProgramYear(models.IntegerChoices):
-    YEAR_1 = 1, "Year 1"
-    YEAR_2 = 2, "Year 2"
-    YEAR_3 = 3, "Year 3"
-    YEAR_4 = 4, "Year 4"
-
-
-class School(models.Model):
-    name = models.CharField(max_length=150, unique=True)
-
-    class Meta:
-        ordering = ["name"]
+    def save(self, *args, **kwargs):
+        previous = None
+        if self.pk:
+            previous = (
+                Program.objects.filter(pk=self.pk)
+                .values_list("duration_months", flat=True)
+                .first()
+            )
+        super().save(*args, **kwargs)
+        # Cohorts still on the calculated end date follow the new duration;
+        # cohorts with a manually chosen end date are left alone.
+        if previous is not None and previous != self.duration_months:
+            for cohort in Cohort.objects.filter(chapter__location__program=self):
+                if cohort.end_date == add_months(cohort.start_date, previous):
+                    Cohort.objects.filter(pk=cohort.pk).update(
+                        end_date=add_months(cohort.start_date, self.duration_months)
+                    )
 
     def __str__(self):
         return self.name
 
 
-# -------------------- Location --------------------
 class Location(models.Model):
-    name = models.CharField(max_length=150, unique=True)
-    code = models.CharField(max_length=20, unique=True)
-    is_active = models.BooleanField(default=True)
-
-    class Meta:
-        ordering = ["name"]
-
-    def __str__(self):
-        return f"{self.name} ({self.code})"
-
-
-# -------------------- Chapter --------------------
-class Chapter(models.Model):
+    program = models.ForeignKey(
+        Program,
+        on_delete=models.PROTECT,
+        related_name="locations",
+    )
     name = models.CharField(max_length=150)
-    code = models.CharField(max_length=20, blank=True)
-    school = models.ForeignKey(School, on_delete=models.CASCADE, related_name="chapters")
-    location = models.ForeignKey(Location, on_delete=models.SET_NULL, null=True, blank=True, related_name="chapters")
-    leader = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="led_chapters",
-    )
-    is_active = models.BooleanField(default=True)
-
-    class Meta:
-        ordering = ["school__name", "name"]
-        unique_together = [("school", "name")]
-
-    def __str__(self):
-        return f"{self.name} - {self.school.name}"
-
-
-# -------------------- Academic Cycle --------------------
-class AcademicCycle(models.Model):
-    year_label = models.CharField(max_length=50, unique=True)
-    start_date = models.DateField()
-    end_date = models.DateField()
-    is_active = models.BooleanField(default=True)
-
-    class Meta:
-        ordering = ["-start_date"]
-
-    def __str__(self):
-        return self.year_label
-
-
-# -------------------- Programme --------------------
-class Programme(models.Model):
-    name = models.CharField(max_length=150, unique=True)
-    code = models.CharField(max_length=20, blank=True)
-    description = models.TextField(blank=True)
-    is_active = models.BooleanField(default=True)
-
-    class Meta:
-        ordering = ["name"]
-
-    def __str__(self):
-        return self.name
-
-
-class Mentee(models.Model):
-    user = models.OneToOneField(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="mentee_profile",
-        limit_choices_to={"role": "mentee"},
-    )
-    full_name = models.CharField(max_length=150)
-    register_no = models.CharField(max_length=50, blank=True)
-    grade = models.CharField(max_length=50, blank=True)
-    cls = models.CharField(max_length=50, blank=True, verbose_name="Class")
-    school = models.ForeignKey(School, on_delete=models.SET_NULL, null=True, blank=True)
-    chapter = models.ForeignKey('Chapter', on_delete=models.SET_NULL, null=True, blank=True, related_name="mentees")
-    location = models.ForeignKey('Location', on_delete=models.SET_NULL, null=True, blank=True, related_name="mentees")
-    programme_fk = models.ForeignKey('Programme', on_delete=models.SET_NULL, null=True, blank=True, related_name="mentees")
-    academic_cycle = models.ForeignKey('AcademicCycle', on_delete=models.SET_NULL, null=True, blank=True, related_name="mentees")
-    programme = models.CharField(max_length=150, blank=True)
-    department = models.CharField(max_length=150, blank=True)
-    batch = models.CharField(max_length=100, blank=True)
-    joining_date = models.DateField(null=True, blank=True)
-    expected_completion_date = models.DateField(null=True, blank=True)
-    current_year = models.PositiveSmallIntegerField(choices=ProgramYear.choices)
-    guardian_name = models.CharField(max_length=150, blank=True)
-    guardian_contact = models.CharField(max_length=20, blank=True)
-    assigned_mentor = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="assigned_mentees",
-        limit_choices_to={"role": "mentor"},
-    )
-    is_active = models.BooleanField(default=True)
-
-    class Meta:
-        ordering = ["full_name"]
-
-    def __str__(self):
-        if self.user:
-            return f"{self.user.get_full_name()} ({self.user.username})"
-        return self.full_name
-
-
-class MenteeProfile(Mentee):
-    class Meta:
-        proxy = True
-        verbose_name = "Mentee Profile"
-        verbose_name_plural = "Mentee Profiles"
-
-
-class MentorMenteeAssignment(models.Model):
-    mentor = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.CASCADE,
-        related_name="mentee_assignments",
-        limit_choices_to={"role": "mentor"},
-    )
-    mentee = models.ForeignKey(
-        Mentee,
-        on_delete=models.CASCADE,
-        related_name="mentor_assignments",
-    )
-    start_date = models.DateField()
-    end_date = models.DateField(null=True, blank=True)
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ["-start_date"]
-        unique_together = [("mentor", "mentee", "start_date")]
+        ordering = ("name",)
+        constraints = [
+            models.UniqueConstraint(
+                fields=("program", "name"),
+                name="unique_location_name_per_program",
+            )
+        ]
 
     def __str__(self):
-        return f"{self.mentor} -> {self.mentee}"
+        return f"{self.name} ({self.program.name})"
 
 
-class VolunteerReportingAssignment(models.Model):
-    volunteer = models.OneToOneField(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.CASCADE,
-        related_name="reporting_assignment",
-        limit_choices_to={"role": "volunteer"},
-    )
-    programme = models.ForeignKey(
-        Programme,
-        on_delete=models.PROTECT,
-        related_name="volunteer_reporting_assignments",
-    )
+class Chapter(models.Model):
+    name = models.CharField(max_length=150)
     location = models.ForeignKey(
         Location,
         on_delete=models.PROTECT,
-        related_name="volunteer_reporting_assignments",
+        related_name="chapters",
     )
-    endorser = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("name",)
+        constraints = [
+            models.UniqueConstraint(
+                fields=("location", "name"),
+                name="unique_chapter_name_per_location",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.name} — {self.location}"
+
+
+class Cohort(models.Model):
+    name = models.CharField(max_length=150)
+    description = models.TextField(blank=True, max_length=500)
+    chapter = models.ForeignKey(
+        Chapter,
         on_delete=models.PROTECT,
-        related_name="volunteer_reporting_assignments",
-        limit_choices_to={"role": "endorser"},
+        related_name="cohorts",
+    )
+    start_date = models.DateField()
+    # Blank means "start_date plus the program's duration" (set in save()).
+    end_date = models.DateField(blank=True)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("-start_date", "name")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("chapter", "name"),
+                name="unique_cohort_name_per_chapter",
+            )
+        ]
+
+    @property
+    def program(self):
+        return self.chapter.location.program
+
+    def save(self, *args, **kwargs):
+        if not self.end_date:
+            self.end_date = add_months(self.start_date, self.program.duration_months)
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.name} — {self.chapter.name}"
+
+    def get_mentors(self):
+        return CustomUser.objects.filter(
+            cohort_memberships__cohort=self,
+            cohort_memberships__role=CohortMembership.MENTOR,
+            cohort_memberships__is_active=True,
+        ).distinct()
+
+    def get_senior_members(self):
+        return CustomUser.objects.filter(
+            cohort_memberships__cohort=self,
+            cohort_memberships__role=CohortMembership.SENIOR_MEMBER,
+            cohort_memberships__is_active=True,
+        ).distinct()
+
+    def get_mentees(self):
+        return CustomUser.objects.filter(
+            cohort_memberships__cohort=self,
+            cohort_memberships__role=CohortMembership.MENTEE,
+            cohort_memberships__is_active=True,
+        ).distinct()
+
+
+class CohortMembership(models.Model):
+    COMMUNITY_LEADER = "community_leader"
+    SENIOR_MEMBER = "senior_member"
+    MENTOR = "mentor"
+    MENTEE = "mentee"
+
+    ROLE_CHOICES = (
+        (COMMUNITY_LEADER, "Community Leader"),
+        (SENIOR_MEMBER, "Senior Mentor / Member"),
+        (MENTOR, "Mentor"),
+        (MENTEE, "Mentee"),
+    )
+
+    user = models.ForeignKey(
+        CustomUser,
+        on_delete=models.CASCADE,
+        related_name="cohort_memberships",
+    )
+    cohort = models.ForeignKey(
+        Cohort,
+        on_delete=models.CASCADE,
+        related_name="memberships",
+    )
+    role = models.CharField(max_length=30, choices=ROLE_CHOICES)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("cohort__chapter__name", "cohort__name", "role")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("user", "cohort", "role"),
+                name="unique_user_cohort_role",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.user} — {self.cohort} — {self.get_role_display()}"
+
+
+class ScopeMembership(models.Model):
+    """Direct membership of a program, location or chapter; never inherited."""
+
+    user = models.ForeignKey(CustomUser, on_delete=models.CASCADE, related_name="scope_memberships")
+    program = models.ForeignKey(Program, null=True, blank=True, on_delete=models.CASCADE, related_name="memberships")
+    location = models.ForeignKey(Location, null=True, blank=True, on_delete=models.CASCADE, related_name="memberships")
+    chapter = models.ForeignKey(Chapter, null=True, blank=True, on_delete=models.CASCADE, related_name="memberships")
+    role = models.CharField(max_length=30, choices=CohortMembership.ROLE_CHOICES)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(program__isnull=False, location__isnull=True, chapter__isnull=True)
+                    | models.Q(program__isnull=True, location__isnull=False, chapter__isnull=True)
+                    | models.Q(program__isnull=True, location__isnull=True, chapter__isnull=False)
+                ),
+                name="membership_exactly_one_scope",
+            ),
+            *[
+                models.UniqueConstraint(fields=("user", scope, "role"), name=f"unique_user_{scope}_role")
+                for scope in ("program", "location", "chapter")
+            ],
+        ]
+
+    @property
+    def scope(self):
+        return self.program or self.location or self.chapter
+
+    @property
+    def program_name(self):
+        if self.program_id:
+            return self.program.name
+        return (self.location.program if self.location_id else self.chapter.location.program).name
+
+    @property
+    def scope_label(self):
+        return f"{self.scope._meta.verbose_name.capitalize()}: {self.scope.name}"
+
+    @property
+    def is_effectively_active(self):
+        if not self.is_active or not self.user.is_active:
+            return False
+        if self.program_id:
+            return self.program.is_active
+        location = self.location if self.location_id else self.chapter.location
+        return (location.is_active and location.program.is_active
+                and (not self.chapter_id or self.chapter.is_active))
+
+    def __str__(self):
+        return f"{self.user} — {self.scope} — {self.get_role_display()}"
+
+
+class ScopeResource(models.Model):
+    IMAGE = "image"
+    VIDEO = "video"
+    FILE = "file"
+    RESOURCE_TYPES = ((IMAGE, "Image"), (VIDEO, "Video"), (FILE, "File"))
+    IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".avif"}
+    VIDEO_EXTENSIONS = {".mp4", ".m4v", ".mov", ".webm", ".ogv"}
+
+    title = models.CharField(max_length=200)
+    description = models.TextField(blank=True)
+    resource_type = models.CharField(max_length=10, choices=RESOURCE_TYPES)
+    file = models.FileField(storage=PrivateResourceStorage(), upload_to=resource_upload_path)
+    original_name = models.CharField(max_length=255)
+    program = models.ForeignKey(Program, null=True, blank=True, on_delete=models.CASCADE, related_name="shared_resources")
+    location = models.ForeignKey(Location, null=True, blank=True, on_delete=models.CASCADE, related_name="shared_resources")
+    chapter = models.ForeignKey(Chapter, null=True, blank=True, on_delete=models.CASCADE, related_name="shared_resources")
+    cohort = models.ForeignKey(Cohort, null=True, blank=True, on_delete=models.CASCADE, related_name="shared_resources")
+    uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="uploaded_scope_resources")
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-created_at", "-pk")
+        constraints = [models.CheckConstraint(
+            condition=(
+                models.Q(program__isnull=False, location__isnull=True, chapter__isnull=True, cohort__isnull=True)
+                | models.Q(program__isnull=True, location__isnull=False, chapter__isnull=True, cohort__isnull=True)
+                | models.Q(program__isnull=True, location__isnull=True, chapter__isnull=False, cohort__isnull=True)
+                | models.Q(program__isnull=True, location__isnull=True, chapter__isnull=True, cohort__isnull=False)
+            ), name="resource_exactly_one_scope")]
+
+    @property
+    def scope(self):
+        return self.program or self.location or self.chapter or self.cohort
+
+    @property
+    def scope_type(self):
+        return self.scope._meta.model_name
+
+    def __str__(self):
+        return self.title
+
+
+class MentorAssignment(models.Model):
+    """Pairing of a mentor to a mentee within a cohort."""
+
+    cohort = models.ForeignKey(
+        Cohort,
+        on_delete=models.CASCADE,
+        related_name="mentor_assignments",
+    )
+    mentor = models.ForeignKey(
+        CustomUser,
+        on_delete=models.CASCADE,
+        related_name="mentee_assignments",
+        help_text="The mentor assigned.",
+    )
+    mentee = models.ForeignKey(
+        CustomUser,
+        on_delete=models.CASCADE,
+        related_name="mentor_assignments",
+        help_text="The mentee assigned.",
     )
     assigned_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
+        CustomUser,
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
-        related_name="volunteer_reporting_assignments_created",
+        related_name="created_mentor_assignments",
     )
+    notes = models.TextField(blank=True, help_text="Notes or goals for this mentorship pairing.")
+    is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ["volunteer__first_name", "volunteer__username"]
+        ordering = ("cohort__name", "mentor__first_name", "mentee__first_name")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("cohort", "mentor", "mentee"),
+                name="unique_cohort_mentor_mentee_assignment",
+            )
+        ]
 
     def __str__(self):
-        return f"{self.volunteer} -> {self.programme} / {self.location}"
+        return f"{self.mentor} -> {self.mentee} ({self.cohort.name})"
 
 
-class StatusConfig(models.Model):
-    name = models.CharField(max_length=50, unique=True)
-    color = models.CharField(max_length=30, blank=True)
-    ordering = models.PositiveSmallIntegerField(default=0)
-    is_active = models.BooleanField(default=True)
-
-    class Meta:
-        ordering = ["ordering", "name"]
-
-    def __str__(self):
-        return self.name
-
-
-class TemplateConfig(models.Model):
-    class Scope(models.TextChoices):
-        OBJECTIVE = "objective", "Objective"
-        YEAR_PLAN = "year_plan", "Year Plan"
-
-    name = models.CharField(max_length=120)
-    scope = models.CharField(max_length=20, choices=Scope.choices)
-    year = models.PositiveSmallIntegerField(choices=ProgramYear.choices, null=True, blank=True)
-    fields_config = models.JSONField(default=dict, blank=True)
-    is_active = models.BooleanField(default=True)
-
-    class Meta:
-        ordering = ["scope", "year", "name"]
-        unique_together = [("scope", "year", "name")]
-
-    def __str__(self):
-        if self.year:
-            return f"{self.name} ({self.get_year_display()})"
-        return self.name
-
-
-class ObjectiveItem(models.Model):
-    mentee = models.ForeignKey(Mentee, on_delete=models.CASCADE, related_name="objective_items")
-    objective_title = models.CharField(max_length=200, blank=True)
-    objective_text = models.TextField(blank=True)
-    action_items = models.TextField(blank=True)
-    start_date = models.DateField(null=True, blank=True)
-    end_date = models.DateField(null=True, blank=True)
-    expected_outcome = models.TextField(blank=True)
-    status = models.ForeignKey(StatusConfig, on_delete=models.PROTECT, null=True, blank=True)
-    progress_percent = models.PositiveSmallIntegerField(
-        validators=[MinValueValidator(0), MaxValueValidator(100)],
-        null=True,
-        blank=True,
+class Term(models.Model):
+    cohort = models.ForeignKey(
+        Cohort,
+        on_delete=models.CASCADE,
+        related_name="terms",
     )
-    evidence = models.FileField(upload_to="evidence/", blank=True, null=True)
-    mentee_remarks = models.TextField(blank=True)
-    mentor_comments = models.TextField(blank=True)
-    mentor_approved = models.BooleanField(default=False)
-    approved_at = models.DateTimeField(null=True, blank=True)
-    created_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.SET_NULL,
-        null=True,
-        related_name="objective_items_created",
-    )
-    updated_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.SET_NULL,
-        null=True,
-        related_name="objective_items_updated",
-    )
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-
-    class Meta:
-        ordering = ["-updated_at", "objective_title"]
-
-    def __str__(self):
-        return f"{self.mentee} - {self.objective_title or 'Objective'}"
-
-
-class YearPlanItem(models.Model):
-    mentee = models.ForeignKey(Mentee, on_delete=models.CASCADE, related_name="year_plan_items")
-    year = models.PositiveSmallIntegerField(choices=ProgramYear.choices)
-    milestone = models.CharField(max_length=200)
-    deliverable = models.TextField(blank=True)
-    target_date = models.DateField(null=True, blank=True)
-    target_period = models.CharField(max_length=100, blank=True)
-    status = models.ForeignKey(StatusConfig, on_delete=models.PROTECT, null=True, blank=True)
-    remarks = models.TextField(blank=True)
-    mentor_comments = models.TextField(blank=True)
-    review_date = models.DateField(null=True, blank=True)
-    created_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.SET_NULL,
-        null=True,
-        related_name="year_plan_items_created",
-    )
-    updated_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.SET_NULL,
-        null=True,
-        related_name="year_plan_items_updated",
-    )
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-
-    class Meta:
-        ordering = ["year", "-updated_at"]
-
-    def __str__(self):
-        return f"{self.mentee} - {self.get_year_display()} - {self.milestone}"
-
-
-class DomainIndicator(models.Model):
-    domain = models.ForeignKey("RatingDomain", on_delete=models.CASCADE, related_name="indicators")
-    description = models.TextField()
-    sort_order = models.PositiveSmallIntegerField(default=0)
-
-    class Meta:
-        ordering = ["domain__year", "domain__sort_order", "sort_order"]
-        unique_together = [("domain", "sort_order")]
-
-    def __str__(self):
-        return f"{self.domain} - {self.sort_order}"
-
-
-class RatingScaleDefinition(models.Model):
-    domain = models.ForeignKey("RatingDomain", on_delete=models.CASCADE, related_name="scale_definitions")
-    score = models.PositiveSmallIntegerField(
-        validators=[MinValueValidator(1), MaxValueValidator(5)]
-    )
-    description = models.TextField()
-
-    class Meta:
-        ordering = ["domain__year", "domain__sort_order", "score"]
-        unique_together = [("domain", "score")]
-
-    def __str__(self):
-        return f"{self.domain} - {self.score}"
-
-
-class MoodCategory(models.Model):
-    name = models.CharField(max_length=50, unique=True)
-    description = models.TextField(blank=True)
-    mood_types = models.CharField(max_length=200, blank=True)
-    sort_order = models.PositiveSmallIntegerField(default=0)
-
-    class Meta:
-        ordering = ["sort_order", "name"]
-
-    def __str__(self):
-        return self.name
-
-
-class ReferenceContent(models.Model):
-    section = models.CharField(max_length=100)
-    title = models.CharField(max_length=200, blank=True)
-    content = models.TextField()
-    sort_order = models.PositiveSmallIntegerField(default=0)
-
-    class Meta:
-        ordering = ["section", "sort_order"]
-
-    def __str__(self):
-        return f"{self.section}: {self.title or 'Entry'}"
-
-
-class SessionType(models.Model):
-    name = models.CharField(max_length=100, unique=True)
-    is_active = models.BooleanField(default=True)
-
-    class Meta:
-        ordering = ["name"]
-
-    def __str__(self):
-        return self.name
-
-
-class RatingDomain(models.Model):
-    class Source(models.TextChoices):
-        OBJECTIVE = "objective", "Objective"
-        TRACKER = "tracker", "Tracker"
-
-    year = models.PositiveSmallIntegerField(choices=ProgramYear.choices)
     name = models.CharField(max_length=150)
-    source = models.CharField(max_length=20, choices=Source.choices)
-    sort_order = models.PositiveSmallIntegerField(default=0)
+    sequence = models.PositiveSmallIntegerField(
+        default=1,
+        validators=[MinValueValidator(1)],
+        help_text="Sequence order of this term within the cohort (e.g. 1 for Term 1).",
+    )
+    start_date = models.DateField(blank=True, null=True)
+    end_date = models.DateField(blank=True, null=True)
+    description = models.TextField(blank=True)
     is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ["year", "sort_order", "name"]
-        unique_together = [("year", "name")]
+        ordering = ("sequence", "start_date", "name")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("cohort", "name"),
+                name="unique_term_name_per_cohort",
+            )
+        ]
 
     def __str__(self):
-        return f"{self.get_year_display()} - {self.name}"
+        return f"{self.name} — {self.cohort.name}"
 
 
-class MenteeAssessment(models.Model):
-    mentee = models.ForeignKey(Mentee, on_delete=models.CASCADE, related_name="assessments")
-    mentor = models.ForeignKey(
+class TermResource(models.Model):
+    DOCUMENT = "document"
+    IMAGE = "image"
+    LINK = "link"
+
+    RESOURCE_TYPE_CHOICES = (
+        (DOCUMENT, "Document"),
+        (IMAGE, "Image"),
+        (LINK, "Link / URL"),
+    )
+
+    IMAGE_EXTENSIONS = {"jpg", "jpeg", "png", "gif", "webp", "svg"}
+
+    term = models.ForeignKey(
+        Term,
+        on_delete=models.CASCADE,
+        related_name="resources",
+    )
+    title = models.CharField(max_length=200, help_text="Display title for this resource.")
+    resource_type = models.CharField(max_length=20, choices=RESOURCE_TYPE_CHOICES)
+    file = models.FileField(upload_to="terms/resources/", blank=True, null=True)
+    url = models.URLField(
+        max_length=500,
+        blank=True,
+        null=True,
+        help_text="Web address / external link (e.g. https://...)",
+    )
+    description = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-created_at",)
+
+    def __str__(self):
+        return f"{self.title} ({self.get_resource_type_display()})"
+
+    @property
+    def file_extension(self):
+        if self.file and "." in self.file.name:
+            return self.file.name.rsplit(".", 1)[-1].lower()
+        return ""
+
+    @property
+    def is_image(self):
+        if self.resource_type == self.IMAGE:
+            return True
+        return self.file_extension in self.IMAGE_EXTENSIONS
+
+    @property
+    def is_document(self):
+        return self.resource_type == self.DOCUMENT
+
+    @property
+    def is_link(self):
+        return self.resource_type == self.LINK
+
+
+class ChangeHistory(models.Model):
+    class Action(models.TextChoices):
+        CREATE = "create", "Created"
+        UPDATE = "update", "Updated"
+        REVIEW = "review", "Reviewed"
+        DELETE = "delete", "Deleted"
+        ALLOCATE = "allocate", "Allocated"
+        REALLOCATE = "reallocate", "Reallocated"
+        ACTIVATE = "activate", "Activated"
+        DEACTIVATE = "deactivate", "Deactivated"
+        UPLOAD = "upload", "Uploaded"
+        REMOVE = "remove", "Removed"
+
+    actor = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
         null=True,
-        related_name="mentee_assessments",
-        limit_choices_to={"role": "mentor"},
+        blank=True,
+        related_name="performed_changes",
+        help_text="The user who performed the change.",
     )
-    year = models.PositiveSmallIntegerField(choices=ProgramYear.choices)
-    session_type = models.ForeignKey(SessionType, on_delete=models.PROTECT)
-    date = models.DateField()
-    theme_topic = models.CharField(max_length=200, blank=True)
-    beginning_mood = models.CharField(max_length=100, blank=True)
-    end_mood = models.CharField(max_length=100, blank=True)
-    mentor_remarks = models.TextField(blank=True)
-    action_plan = models.TextField(blank=True)
+    action = models.CharField(max_length=20, choices=Action.choices)
+    entity_type = models.CharField(
+        max_length=50,
+        help_text="e.g. Program, Location, Chapter, Cohort, Term, Resource, Member, User",
+    )
+    entity_id = models.PositiveIntegerField(null=True, blank=True)
+    entity_name = models.CharField(max_length=255)
+    description = models.TextField(help_text="Human-readable summary of the change.")
+    cohort = models.ForeignKey(
+        Cohort,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="change_history",
+        help_text="Associated cohort if applicable.",
+    )
+    details = models.JSONField(
+        default=dict,
+        blank=True,
+        help_text="Structured details or field-level differences.",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-created_at",)
+        verbose_name_plural = "Change histories"
+
+    def __str__(self):
+        actor_name = self.actor.get_full_name() or self.actor.email if self.actor else "System"
+        return f"{self.created_at:%d %b %Y %H:%M} · {actor_name} {self.get_action_display().lower()} {self.entity_type}: {self.entity_name}"
+
+    @property
+    def action_icon(self):
+        icons = {
+            self.Action.CREATE: "fi-rr-plus",
+            self.Action.UPDATE: "fi-rr-pencil",
+            self.Action.DELETE: "fi-rr-trash",
+            self.Action.ALLOCATE: "fi-rr-user-add",
+            self.Action.REALLOCATE: "fi-rr-user-arrows-swap",
+            self.Action.ACTIVATE: "fi-rr-play",
+            self.Action.DEACTIVATE: "fi-rr-pause",
+            self.Action.UPLOAD: "fi-rr-upload",
+            self.Action.REMOVE: "fi-rr-cross",
+        }
+        return icons.get(self.action, "fi-rr-info")
+
+    @property
+    def action_badge_class(self):
+        classes = {
+            self.Action.CREATE: "status-badge status-badge--active",
+            self.Action.UPDATE: "status-badge",
+            self.Action.DELETE: "status-badge status-badge--danger",
+            self.Action.ALLOCATE: "status-badge status-badge--active",
+            self.Action.REALLOCATE: "status-badge status-badge--warning",
+            self.Action.ACTIVATE: "status-badge status-badge--active",
+            self.Action.DEACTIVATE: "status-badge status-badge--warning",
+            self.Action.UPLOAD: "status-badge status-badge--active",
+            self.Action.REMOVE: "status-badge status-badge--danger",
+        }
+        return classes.get(self.action, "status-badge")
+
+    @property
+    def actor_name(self):
+        if self.actor:
+            return self.actor.get_full_name() or self.actor.email
+        return "System"
+
+
+class CohortActivity(models.Model):
+    """Activity or milestone on a cohort's timeline planned within a term."""
+
+    class Status(models.TextChoices):
+        PLANNED = "planned", "Planned"
+        IN_PROGRESS = "in_progress", "In Progress"
+        COMPLETED = "completed", "Completed"
+        DELAYED = "delayed", "Delayed"
+
+    class TargetAudience(models.TextChoices):
+        ALL = "all", "All Cohort Members"
+        SENIOR_MEMBERS = "senior_members", "Senior Members"
+        MENTORS = "mentors", "Mentors"
+        MENTEES = "mentees", "Mentees"
+        COMMUNITY_LEADERS = "community_leaders", "Community Leaders"
+
+    cohort = models.ForeignKey(
+        Cohort,
+        on_delete=models.CASCADE,
+        related_name="activities",
+    )
+    term = models.ForeignKey(
+        Term,
+        on_delete=models.CASCADE,
+        related_name="activities",
+        help_text="The term this activity is scheduled in.",
+    )
+    title = models.CharField(max_length=200, help_text="Activity or milestone title.")
+    description = models.TextField(blank=True, help_text="Objectives, deliverables, or agenda.")
+    start_date = models.DateField(blank=True, null=True)
+    end_date = models.DateField(blank=True, null=True)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.PLANNED)
+    target_audience = models.CharField(
+        max_length=30,
+        choices=TargetAudience.choices,
+        default=TargetAudience.ALL,
+        help_text="Member format/category participating in this activity.",
+    )
+    sequence = models.PositiveSmallIntegerField(
+        default=1,
+        help_text="Sequence order within the term.",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ["-date", "mentee__full_name"]
+        ordering = ("term__sequence", "sequence", "start_date", "title")
+        verbose_name_plural = "Cohort activities"
 
     def __str__(self):
-        return f"{self.mentee} - {self.get_year_display()} - {self.date}"
+        return f"{self.term.name}: {self.title} ({self.get_status_display()})"
 
-    def average_score(self):
-        scores = list(self.ratings.values_list("value", flat=True))
-        if not scores:
-            return None
-        return round(sum(scores) / len(scores), 2)
+    @property
+    def status_badge_class(self):
+        badges = {
+            self.Status.COMPLETED: "status-badge status-badge--active",
+            self.Status.IN_PROGRESS: "status-badge status-badge--active",
+            self.Status.PLANNED: "status-badge",
+            self.Status.DELAYED: "status-badge status-badge--danger",
+        }
+        return badges.get(self.status, "status-badge")
 
 
-class AssessmentRating(models.Model):
-    assessment = models.ForeignKey(MenteeAssessment, on_delete=models.CASCADE, related_name="ratings")
-    domain = models.ForeignKey(RatingDomain, on_delete=models.PROTECT)
-    value = models.PositiveSmallIntegerField(
-        validators=[MinValueValidator(1), MaxValueValidator(5)]
-    )
+class RolePermission(models.Model):
+    """Configurable role-based access for CRUD operations across platform resources."""
+
+    class Resource(models.TextChoices):
+        TERMS = "terms", "Cohort Terms"
+        RESOURCES = "resources", "Resources (Images, Videos, Files & URLs)"
+        ACTIVITIES = "activities", "Cohort Activities & Timeline"
+        MEMBERS = "members", "Member Allocation & Reallocation"
+        COHORTS = "cohorts", "Cohorts & Structure"
+        AUDIT_LOG = "audit_log", "Audit Trail & Logs"
+        REPORTS = "reports", "User Activity Reports"
+        TASKS = "tasks", "Term Tasks & Submissions"
+        QUESTIONS = "questions", "Term Questions & Responses"
+
+    role = models.CharField(max_length=30, choices=CohortMembership.ROLE_CHOICES)
+    resource = models.CharField(max_length=30, choices=Resource.choices)
+    can_create = models.BooleanField(default=False)
+    can_read = models.BooleanField(default=True)
+    can_update = models.BooleanField(default=False)
+    can_delete = models.BooleanField(default=False)
+    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        unique_together = [("assessment", "domain")]
-        ordering = ["domain__year", "domain__sort_order", "domain__name"]
+        ordering = ("role", "resource")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("role", "resource"),
+                name="unique_role_resource_permission",
+            )
+        ]
 
     def __str__(self):
-        return f"{self.assessment} - {self.domain.name}: {self.value}"
+        perms = []
+        if self.can_create:
+            perms.append("Create")
+        if self.can_read:
+            perms.append("Read")
+        if self.can_update:
+            perms.append("Update")
+        if self.can_delete:
+            perms.append("Delete")
+        return f"{self.get_role_display()} — {self.get_resource_display()}: {', '.join(perms) or 'None'}"
 
 
-# -------------------- Approval Log (Audit Trail) --------------------
-class ApprovalLog(models.Model):
-    DECISION_CHOICES = [
-        ('approved', 'Approved'),
-        ('rejected', 'Rejected'),
-        ('returned', 'Returned for Revision'),
-        ('escalated', 'Escalated'),
-    ]
-    RECORD_TYPE_CHOICES = [
-        ('assessment', 'Assessment'),
-        ('objective', 'Objective'),
-        ('year_plan', 'Year Plan'),
-        ('reflective_report', 'Reflective Report'),
-        ('work_diary', 'Work Diary'),
-        ('transcript', 'Volunteer Transcript'),
-    ]
-    record_type = models.CharField(max_length=30, choices=RECORD_TYPE_CHOICES)
-    record_id = models.PositiveIntegerField()
-    reviewer = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="approval_logs"
+class UserActivityReport(models.Model):
+    """Activity report prepared by or for a cohort participant tracking engagement,
+    deliverables, milestones, reflections, and hours spent."""
+
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        SUBMITTED = "submitted", "Submitted"
+        REVIEWED = "reviewed", "Reviewed"
+        APPROVED = "approved", "Approved"
+
+    user = models.ForeignKey(
+        CustomUser,
+        on_delete=models.CASCADE,
+        related_name="activity_reports",
+        help_text="The participant whose activities are being reported.",
     )
-    decision = models.CharField(max_length=20, choices=DECISION_CHOICES)
-    comments = models.TextField(blank=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-
-    class Meta:
-        ordering = ["-created_at"]
-
-    def __str__(self):
-        return f"{self.record_type} #{self.record_id} - {self.decision}"
-
-
-# -------------------- Mentee Upload Log --------------------
-class MenteeUploadLog(models.Model):
-    file_name = models.CharField(max_length=255)
-    uploaded_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="mentee_uploads"
+    cohort = models.ForeignKey(
+        Cohort,
+        on_delete=models.CASCADE,
+        related_name="activity_reports",
+        help_text="The cohort in which these activities took place.",
     )
-    total_rows = models.PositiveIntegerField(default=0)
-    success_count = models.PositiveIntegerField(default=0)
-    error_count = models.PositiveIntegerField(default=0)
-    error_details = models.JSONField(default=list, blank=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-
-    class Meta:
-        ordering = ["-created_at"]
-
-    def __str__(self):
-        return f"{self.file_name} ({self.created_at:%Y-%m-%d})"
-
-
-# -------------------- Reflective Report --------------------
-class ReflectiveReport(models.Model):
-    STATUS_CHOICES = [
-        ('Draft', 'Draft'),
-        ('Submitted', 'Submitted'),
-        ('Reviewed', 'Reviewed'),
-        ('Approved', 'Approved'),
-        ('Returned', 'Returned for Revision'),
-    ]
-
-    programme = models.ForeignKey(Programme, on_delete=models.SET_NULL, null=True, blank=True, related_name="reflective_reports")
-    location = models.ForeignKey(Location, on_delete=models.SET_NULL, null=True, blank=True, related_name="reflective_reports")
-    activity_name = models.CharField(max_length=255)
-    duration = models.DecimalField(max_digits=5, decimal_places=2)
-    endorser = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="endorsed_reports")
-    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="reflective_reports")
-    reporter_name = models.CharField(max_length=150, blank=True)
-    reporter_email = models.EmailField(blank=True)
-    reporter_identifier = models.CharField(max_length=100, blank=True, help_text="Register number or volunteer ID")
-    reporter_class_role = models.CharField(max_length=120, blank=True)
-    date = models.DateField()
-    learnings = models.TextField(blank=True)
-    feedback = models.TextField(blank=True)
-    suggestions = models.TextField(blank=True)
-    photo = models.ImageField(upload_to="reflective_reports/", blank=True, null=True)
-    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='Draft')
+    term = models.ForeignKey(
+        Term,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="user_activity_reports",
+        help_text="Optional term context.",
+    )
+    activity = models.ForeignKey(
+        CohortActivity,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="user_reports",
+        help_text="Specific planned cohort activity or milestone, if applicable.",
+    )
+    title = models.CharField(max_length=200, help_text="Report title or activity summary heading.")
+    report_date = models.DateField(default=timezone.now, help_text="Date of reporting or activity completion.")
+    hours_spent = models.DecimalField(
+        max_digits=5, decimal_places=1, default=0.0, help_text="Hours invested in this activity/period."
+    )
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.SUBMITTED)
+    progress_status = models.CharField(
+        max_length=20,
+        choices=CohortActivity.Status.choices,
+        default=CohortActivity.Status.COMPLETED,
+        help_text="Milestone or task progress outcome.",
+    )
+    summary = models.TextField(help_text="Summary of activities performed, deliverables completed, or achievements.")
+    reflections = models.TextField(
+        blank=True, help_text="Learnings, key takeaways, personal growth, and mentorship insights."
+    )
+    challenges = models.TextField(
+        blank=True, help_text="Obstacles or roadblocks encountered and how they were resolved."
+    )
+    next_steps = models.TextField(
+        blank=True, help_text="Planned goals, commitments, and action items for the upcoming term/period."
+    )
+    attachment = models.FileField(
+        upload_to="activity_reports/%Y/%m/",
+        blank=True,
+        null=True,
+        help_text="Supporting evidence, photos, presentations, work files, or documentation.",
+    )
+    feedback = models.TextField(
+        blank=True, help_text="Reviewer or leader feedback and evaluation notes."
+    )
+    reviewed_by = models.ForeignKey(
+        CustomUser,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="reviewed_activity_reports",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ["-date"]
+        ordering = ("-report_date", "-created_at")
+        verbose_name = "User activity report"
+        verbose_name_plural = "User activity reports"
 
     def __str__(self):
-        return f"{self.user} - {self.activity_name} ({self.get_status_display()})"
+        return f"{self.user} — {self.title} ({self.get_status_display()})"
+
+    @property
+    def status_badge_class(self):
+        badges = {
+            self.Status.APPROVED: "status-badge status-badge--active",
+            self.Status.REVIEWED: "status-badge status-badge--active",
+            self.Status.SUBMITTED: "status-badge",
+            self.Status.DRAFT: "status-badge status-badge--muted",
+        }
+        return badges.get(self.status, "status-badge")
+
+    @property
+    def file_extension(self):
+        if not self.attachment or not self.attachment.name:
+            return ""
+        from pathlib import Path
+        return Path(self.attachment.name).suffix.lower().lstrip(".")
 
 
-# -------------------- Work Diary --------------------
-class DiaryEntry(models.Model):
-    STATUS_CHOICES = [
-        ('Draft', 'Draft'),
-        ('Submitted', 'Submitted'),
-        ('Reviewed', 'Reviewed'),
-        ('Approved', 'Approved'),
-        ('Returned', 'Returned for Revision'),
-    ]
+class TermTask(models.Model):
+    """A task/assignment created under a cohort term accepting file, text, url, or image submissions."""
 
-    volunteer = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, limit_choices_to={"role": "volunteer"}, related_name="diary_entries")
-    date = models.DateField()
-    duration = models.DecimalField(max_digits=5, decimal_places=2)
-    location = models.ForeignKey(Location, on_delete=models.SET_NULL, null=True, blank=True, related_name="diary_entries")
-    linked_activity = models.CharField(max_length=255, blank=True)
-    narrative_entry = models.TextField()
-    evidence = models.FileField(upload_to="diary_entries/", blank=True, null=True)
-    review_status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='Draft')
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
+    term = models.ForeignKey(
+        Term,
+        on_delete=models.CASCADE,
+        related_name="tasks",
+        help_text="The cohort term this task belongs to.",
+    )
+    title = models.CharField(max_length=200, help_text="Task title or milestone name.")
+    description = models.TextField(help_text="Detailed instructions, deliverables, requirements, or prompts.")
+    target_audience = models.CharField(
+        max_length=30,
+        choices=CohortActivity.TargetAudience.choices,
+        default=CohortActivity.TargetAudience.ALL,
+        help_text="Target member format (e.g. All, Mentees, Mentors, Senior Members).",
+    )
+    due_date = models.DateField(blank=True, null=True, help_text="Optional submission deadline.")
+    points = models.PositiveIntegerField(default=100, blank=True, null=True, help_text="Maximum points or score.")
 
-    class Meta:
-        ordering = ["-date"]
+    # Forms of submission accepted
+    allow_text = models.BooleanField(default=True, help_text="Accept written text or reflections.")
+    allow_file = models.BooleanField(default=True, help_text="Accept document file uploads (PDF, DOCX, etc.).")
+    allow_url = models.BooleanField(default=True, help_text="Accept external links / URLs (Google Drive, GitHub, etc.).")
+    allow_image = models.BooleanField(default=True, help_text="Accept image uploads (PNG, JPG, etc.).")
 
-    def __str__(self):
-        return f"{self.volunteer} - {self.date} ({self.get_review_status_display()})"
-
-
-# -------------------- Volunteer Transcript --------------------
-class VolunteerTranscript(models.Model):
-    STATUS_CHOICES = [
-        ('Draft', 'Draft'),
-        ('Pending Review', 'Pending Review'),
-        ('Approved', 'Approved'),
-    ]
-
-    volunteer = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, limit_choices_to={"role": "volunteer"}, related_name="transcripts")
-    template_choice = models.CharField(max_length=100)
-    generated_summary = models.TextField(blank=True)
-    reviewer_notes = models.TextField(blank=True)
-    approval_status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='Draft')
-    export_file = models.FileField(upload_to="transcripts/", null=True, blank=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-
-    class Meta:
-        ordering = ["-created_at"]
-
-    def __str__(self):
-        return f"Transcript for {self.volunteer} ({self.get_approval_status_display()})"
-
-
-# -------------------- Profile Artifact --------------------
-class ProfileArtifact(models.Model):
-    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="profile_artifacts")
-    title = models.CharField(max_length=200)
-    document = models.FileField(upload_to="profile_artifacts/")
-    is_public = models.BooleanField(default=False)
-    created_at = models.DateTimeField(auto_now_add=True)
-
-    class Meta:
-        ordering = ["-created_at"]
-
-    def __str__(self):
-        return f"{self.user} - {self.title}"
-
-
-# -------------------- Shared Data Repository --------------------
-class RepositoryAsset(models.Model):
-    ROLE_VISIBILITY_CHOICES = [
-        ('all', 'All Users'),
-        ('admin', 'Admins Only'),
-        ('mentor', 'Mentors Only'),
-        ('volunteer', 'Volunteers Only'),
-        ('leadership', 'Leadership Only'),
-    ]
-
-    title = models.CharField(max_length=200)
-    category = models.CharField(max_length=100)
-    file_upload = models.FileField(upload_to="repository/")
-    tags = models.CharField(max_length=255, blank=True)
-    uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="uploaded_assets")
-    role_visibility = models.CharField(max_length=20, choices=ROLE_VISIBILITY_CHOICES, default='all')
+    sequence = models.PositiveSmallIntegerField(default=1, help_text="Order of display within the term.")
     is_active = models.BooleanField(default=True)
+    created_by = models.ForeignKey(
+        CustomUser,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="created_tasks",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ["-created_at"]
+        ordering = ("term__sequence", "sequence", "due_date", "title")
+        verbose_name = "Term task"
+        verbose_name_plural = "Term tasks"
 
     def __str__(self):
-        return f"{self.title} ({self.get_role_visibility_display()})"
+        return f"{self.term.name}: {self.title}"
+
+    @property
+    def cohort(self):
+        return self.term.cohort
+
+    @property
+    def allowed_types_display(self):
+        types = []
+        if self.allow_text:
+            types.append("Text")
+        if self.allow_file:
+            types.append("File")
+        if self.allow_url:
+            types.append("URL")
+        if self.allow_image:
+            types.append("Image")
+        return ", ".join(types) or "None"
 
 
-class EvidenceAttachment(models.Model):
-    asset = models.ForeignKey(RepositoryAsset, on_delete=models.CASCADE, related_name="attachments")
-    linked_model = models.CharField(max_length=100, help_text="e.g., MenteeAssessment, ReflectiveReport")
-    linked_id = models.PositiveIntegerField()
-    uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+class TaskSubmission(models.Model):
+    """A participant's submission for a TermTask, containing text, file, url, or image."""
+
+    class Status(models.TextChoices):
+        SUBMITTED = "submitted", "Submitted"
+        REVIEWED = "reviewed", "Reviewed"
+        APPROVED = "approved", "Approved"
+        NEEDS_REVISION = "needs_revision", "Needs Revision"
+
+    task = models.ForeignKey(
+        TermTask,
+        on_delete=models.CASCADE,
+        related_name="submissions",
+    )
+    user = models.ForeignKey(
+        CustomUser,
+        on_delete=models.CASCADE,
+        related_name="task_submissions",
+    )
+    text_response = models.TextField(blank=True, help_text="Written text submission or notes.")
+    file_submission = models.FileField(
+        upload_to="task_submissions/files/%Y/%m/",
+        blank=True,
+        null=True,
+        help_text="Document attachment (PDF, DOCX, ZIP, etc.).",
+    )
+    image_submission = models.FileField(
+        upload_to="task_submissions/images/%Y/%m/",
+        blank=True,
+        null=True,
+        help_text="Image submission (PNG, JPG, etc.).",
+    )
+    url_submission = models.URLField(
+        max_length=500,
+        blank=True,
+        null=True,
+        help_text="Link / URL to external work (Google Drive, GitHub repo, live site, etc.).",
+    )
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.SUBMITTED,
+    )
+    score = models.DecimalField(
+        max_digits=5,
+        decimal_places=1,
+        null=True,
+        blank=True,
+        help_text="Score or grade awarded (out of max points).",
+    )
+    feedback = models.TextField(blank=True, help_text="Reviewer / mentor feedback and remarks.")
+    reviewed_by = models.ForeignKey(
+        CustomUser,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="reviewed_task_submissions",
+    )
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    submitted_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("-submitted_at",)
+        constraints = [
+            models.UniqueConstraint(
+                fields=("task", "user"),
+                name="unique_user_task_submission",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.user} - {self.task.title} ({self.get_status_display()})"
+
+    @property
+    def status_badge_class(self):
+        badges = {
+            self.Status.APPROVED: "status-badge status-badge--active",
+            self.Status.REVIEWED: "status-badge status-badge--active",
+            self.Status.SUBMITTED: "status-badge",
+            self.Status.NEEDS_REVISION: "status-badge status-badge--danger",
+        }
+        return badges.get(self.status, "status-badge")
+
+    @property
+    def file_extension(self):
+        if self.file_submission and "." in self.file_submission.name:
+            return self.file_submission.name.rsplit(".", 1)[-1].lower()
+        return ""
+
+    @property
+    def has_content(self):
+        return bool(self.text_response or self.file_submission or self.image_submission or self.url_submission)
+
+
+class TermQuestion(models.Model):
+    """A question / inquiry / assessment prompt created under a cohort term."""
+
+    term = models.ForeignKey(
+        Term,
+        on_delete=models.CASCADE,
+        related_name="questions",
+        help_text="The cohort term this question belongs to.",
+    )
+    title = models.CharField(max_length=200, help_text="Question topic or short label.")
+    prompt = models.TextField(help_text="The question prompt, inquiry, or challenge.")
+    help_text = models.TextField(blank=True, help_text="Guidance, hints, context, or instructions.")
+    target_audience = models.CharField(
+        max_length=30,
+        choices=CohortActivity.TargetAudience.choices,
+        default=CohortActivity.TargetAudience.ALL,
+        help_text="Target participant category.",
+    )
+    due_date = models.DateField(blank=True, null=True, help_text="Optional response deadline.")
+    is_required = models.BooleanField(default=True, help_text="Whether this question is mandatory.")
+
+    # Forms of submission accepted
+    allow_text = models.BooleanField(default=True, help_text="Accept text responses.")
+    allow_file = models.BooleanField(default=True, help_text="Accept file uploads.")
+    allow_url = models.BooleanField(default=True, help_text="Accept external links / URLs.")
+    allow_image = models.BooleanField(default=True, help_text="Accept image uploads.")
+
+    sequence = models.PositiveSmallIntegerField(default=1, help_text="Order within term.")
+    is_active = models.BooleanField(default=True)
+    created_by = models.ForeignKey(
+        CustomUser,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="created_questions",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("term__sequence", "sequence", "due_date", "title")
+        verbose_name = "Term question"
+        verbose_name_plural = "Term questions"
 
     def __str__(self):
-        return f"Evidence {self.id} for {self.linked_model} #{self.linked_id}"
+        return f"{self.term.name}: {self.title}"
+
+    @property
+    def cohort(self):
+        return self.term.cohort
+
+    @property
+    def allowed_types_display(self):
+        types = []
+        if self.allow_text:
+            types.append("Text")
+        if self.allow_file:
+            types.append("File")
+        if self.allow_url:
+            types.append("URL")
+        if self.allow_image:
+            types.append("Image")
+        return ", ".join(types) or "None"
+
+
+class QuestionResponse(models.Model):
+    """A participant's answer to a TermQuestion, supporting text, file, url, or image."""
+
+    class Status(models.TextChoices):
+        SUBMITTED = "submitted", "Submitted"
+        REVIEWED = "reviewed", "Reviewed"
+        APPROVED = "approved", "Approved"
+
+    question = models.ForeignKey(
+        TermQuestion,
+        on_delete=models.CASCADE,
+        related_name="responses",
+    )
+    user = models.ForeignKey(
+        CustomUser,
+        on_delete=models.CASCADE,
+        related_name="question_responses",
+    )
+    text_response = models.TextField(blank=True, help_text="Written answer / response.")
+    file_submission = models.FileField(
+        upload_to="question_responses/files/%Y/%m/",
+        blank=True,
+        null=True,
+        help_text="File attachment.",
+    )
+    image_submission = models.FileField(
+        upload_to="question_responses/images/%Y/%m/",
+        blank=True,
+        null=True,
+        help_text="Image submission.",
+    )
+    url_submission = models.URLField(
+        max_length=500,
+        blank=True,
+        null=True,
+        help_text="Web address / URL.",
+    )
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.SUBMITTED,
+    )
+    feedback = models.TextField(blank=True, help_text="Mentor or reviewer feedback.")
+    reviewed_by = models.ForeignKey(
+        CustomUser,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="reviewed_question_responses",
+    )
+    submitted_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("-submitted_at",)
+        constraints = [
+            models.UniqueConstraint(
+                fields=("question", "user"),
+                name="unique_user_question_response",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.user} - {self.question.title} ({self.get_status_display()})"
+
+    @property
+    def status_badge_class(self):
+        badges = {
+            self.Status.APPROVED: "status-badge status-badge--active",
+            self.Status.REVIEWED: "status-badge status-badge--active",
+            self.Status.SUBMITTED: "status-badge",
+        }
+        return badges.get(self.status, "status-badge")
+
+    @property
+    def file_extension(self):
+        if self.file_submission and "." in self.file_submission.name:
+            return self.file_submission.name.rsplit(".", 1)[-1].lower()
+        return ""
+
+    @property
+    def has_content(self):
+        return bool(self.text_response or self.file_submission or self.image_submission or self.url_submission)
+
+
+
+
+def log_change(
+    actor,
+    action,
+    entity_type,
+    entity_name,
+    description,
+    *,
+    entity_id=None,
+    cohort=None,
+    details=None,
+):
+    """Record a change in ChangeHistory."""
+    user = actor if (actor and getattr(actor, "is_authenticated", False)) else None
+    details = dict(details or {})
+    if cohort and cohort.pk:
+        from core.services.audit import scope_ids
+        details.setdefault("scope_ids", scope_ids(cohort))
+    return ChangeHistory.objects.create(
+        actor=user,
+        action=action,
+        entity_type=entity_type,
+        entity_name=str(entity_name),
+        entity_id=entity_id,
+        description=description,
+        cohort=cohort,
+        details=details or {},
+    )
+
 

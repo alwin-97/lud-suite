@@ -1,0 +1,692 @@
+/* Admin shell (Gmail-style): app bar, account menu, sidebar, content surface. */
+
+/* App bar */
+.app-bar {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    height: var(--app-bar-height);
+    padding: 0 1rem 0 0.75rem;
+    background: var(--background);
+}
+
+.icon-button {
+    display: grid;
+    flex: 0 0 auto;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    color: var(--muted);
+    background: none;
+    cursor: pointer;
+}
+
+.icon-button:hover {
+    background: var(--hover);
+}
+
+.icon-button .fi {
+    font-size: 24px;
+}
+
+.admin-brand {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-width: 0;
+    padding-right: 0.5rem;
+    color: var(--ink);
+    text-decoration: none;
+}
+
+.admin-brand img {
+    width: 52px;
+    height: 42px;
+    mix-blend-mode: multiply;
+    flex: 0 0 auto;
+    object-fit: contain;
+}
+
+.admin-brand-text {
+    display: grid;
+    line-height: 1.15;
+    white-space: nowrap;
+}
+
+.admin-brand-text strong {
+    font-size: 1.2rem;
+    font-weight: 600;
+}
+
+.admin-brand-text small {
+    color: var(--green);
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+}
+
+.account-menu {
+    position: relative;
+    margin-left: auto;
+}
+
+.account-button {
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    cursor: pointer;
+}
+
+.account-button:hover,
+.account-button[aria-expanded="true"] {
+    background: var(--hover);
+}
+
+.account-avatar {
+    display: grid;
+    flex: 0 0 auto;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    color: var(--on-brand);
+    background: var(--green);
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+.account-avatar--large {
+    width: 64px;
+    height: 64px;
+    margin-bottom: 0.5rem;
+    font-size: 1.6rem;
+}
+
+.account-popover {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    display: grid;
+    justify-items: center;
+    gap: 0.2rem;
+    width: min(320px, calc(100vw - 2rem));
+    padding: 1.5rem 1.25rem 1.25rem;
+    border: 1px solid var(--line);
+    border-radius: 24px;
+    background: var(--surface);
+    box-shadow: var(--elevation-2);
+    text-align: center;
+}
+
+.account-popover[hidden] {
+    display: none;
+}
+
+.account-popover strong {
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+.account-popover .muted {
+    max-width: 100%;
+    overflow: hidden;
+    font-size: 0.82rem;
+    text-overflow: ellipsis;
+}
+
+.account-popover form {
+    width: 100%;
+    margin: 1rem 0 0;
+}
+
+.account-popover .button {
+    width: 100%;
+    gap: 0.5rem;
+}
+
+.account-popover .button .fi {
+    font-size: 16px;
+}
+
+/* Shell */
+.admin-shell {
+    display: flex;
+    align-items: stretch;
+    min-height: calc(100vh - var(--app-bar-height));
+}
+
+.admin-sidebar {
+    position: sticky;
+    top: var(--app-bar-height);
+    z-index: 40;
+    align-self: flex-start;
+    height: calc(100vh - var(--app-bar-height));
+    width: var(--sidebar-width);
+    flex: 0 0 auto;
+    overflow-y: auto;
+    background: var(--background);
+    transition: width 180ms ease;
+}
+
+html.sidebar-collapsed .admin-sidebar {
+    width: var(--sidebar-collapsed-width);
+    overflow: visible;
+}
+
+.sidebar-nav {
+    display: grid;
+    gap: 4px;
+    padding: 0.25rem 0.85rem 1rem;
+}
+
+.sidebar-link {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 1.1rem;
+    width: 100%;
+    height: 48px;
+    padding: 0 1.2rem;
+    transition: background-color 180ms var(--ease), transform 160ms var(--ease);
+    border: 0;
+    border-radius: var(--radius-full);
+    color: var(--ink);
+    font: inherit;
+    font-size: 0.9rem;
+    font-weight: 500;
+    text-align: left;
+    text-decoration: none;
+    background: none;
+    cursor: pointer;
+}
+
+.sidebar-link:hover {
+    background: var(--hover);
+}
+
+.sidebar-link.active {
+    color: var(--green-dark);
+    background: var(--green-soft);
+    font-weight: 700;
+}
+
+.sidebar-icon {
+    display: grid;
+    flex: 0 0 auto;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+}
+
+.sidebar-icon .fi {
+    font-size: 22px;
+}
+
+.sidebar-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+html.sidebar-collapsed .sidebar-nav {
+    padding-inline: 0;
+    justify-items: center;
+}
+
+html.sidebar-collapsed .sidebar-link {
+    justify-content: center;
+    width: 56px;
+    height: 40px;
+    padding: 0;
+    border-radius: 999px;
+}
+
+html.sidebar-collapsed .sidebar-nav > .sidebar-link,
+html.sidebar-collapsed .sidebar-group {
+    margin: 4px 0;
+}
+
+html.sidebar-collapsed .sidebar-label {
+    display: none;
+}
+
+html.sidebar-collapsed .sidebar-link:hover::after,
+html.sidebar-collapsed .sidebar-link:focus-visible::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    left: calc(100% + 10px);
+    top: 50%;
+    transform: translateY(-50%);
+    padding: 0.35rem 0.6rem;
+    border-radius: 4px;
+    color: var(--on-brand);
+    background: var(--tooltip);
+    font-size: 0.76rem;
+    font-weight: 500;
+    white-space: nowrap;
+    z-index: 40;
+    pointer-events: none;
+}
+
+.sidebar-group {
+    position: relative;
+}
+
+.sidebar-group-row {
+    position: relative;
+}
+
+.sidebar-group-link {
+    padding-right: 3rem;
+}
+
+.sidebar-group-toggle {
+    position: absolute;
+    top: 50%;
+    right: 0.4rem;
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    color: inherit;
+    background: none;
+    transform: translateY(-50%);
+    cursor: pointer;
+}
+
+.sidebar-group-toggle:hover {
+    background: var(--hover);
+}
+
+.sidebar-group-toggle .fi {
+    font-size: 16px;
+    transition: transform 160ms ease;
+}
+
+.sidebar-group.open > .sidebar-group-row .sidebar-group-toggle .fi {
+    transform: rotate(180deg);
+}
+
+.sidebar-submenu {
+    display: grid;
+    gap: 2px;
+    max-height: 0;
+    visibility: hidden;
+    overflow: hidden;
+    transition: max-height 200ms ease;
+}
+
+.sidebar-group.open .sidebar-submenu {
+    visibility: visible;
+    max-height: max(200px, 40vh);
+    overflow-y: auto;
+    margin-top: 2px;
+}
+
+.sidebar-sublink {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    min-height: 38px;
+    overflow-wrap: anywhere;
+    padding: 0.4rem 1rem 0.4rem 3.7rem;
+    border-radius: var(--radius-full);
+    color: var(--muted);
+    font-size: 0.86rem;
+    font-weight: 500;
+    text-decoration: none;
+}
+
+.sidebar-sublink .fi {
+    flex: 0 0 16px;
+    justify-content: center;
+    font-size: 16px;
+}
+
+.sidebar-sublink:hover {
+    color: var(--ink);
+    background: var(--hover);
+}
+
+.sidebar-sublink.active {
+    color: var(--green-dark);
+    background: var(--green-faint);
+    font-weight: 700;
+}
+
+html.sidebar-collapsed .sidebar-group-toggle {
+    display: none;
+}
+
+html.sidebar-collapsed .sidebar-group .sidebar-submenu {
+    display: grid;
+    position: absolute;
+    left: calc(100% + 4px);
+    top: -0.5rem;
+    min-width: 200px;
+    max-height: none;
+    margin: 0;
+    padding: 0.5rem 0;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--surface);
+    box-shadow: var(--elevation-2);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 160ms ease, visibility 160ms;
+    z-index: 45;
+}
+
+html.sidebar-collapsed .sidebar-group:hover .sidebar-submenu,
+html.sidebar-collapsed .sidebar-group:focus-within .sidebar-submenu {
+    opacity: 1;
+    visibility: visible;
+}
+
+html.sidebar-collapsed .sidebar-sublink {
+    padding: 0 1rem;
+    border-radius: 0;
+}
+
+html.sidebar-collapsed .sidebar-group-link:hover::after,
+html.sidebar-collapsed .sidebar-group-link:focus-visible::after {
+    content: none;
+}
+
+/* Content surface */
+.admin-main {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+    padding-right: 1rem;
+}
+
+.admin-surface {
+    min-width: 0;
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+    border-radius: var(--radius-large);
+    background: var(--surface);
+}
+
+.admin-content {
+    min-width: 0;
+    --content-padding: clamp(1rem, 3vw, 2rem);
+    flex: 1 0 auto;
+    padding: 1.5rem var(--content-padding) 2.5rem;
+}
+
+.admin-content > .page-context {
+    position: sticky;
+    top: var(--app-bar-height);
+    z-index: 30;
+    margin: -1.5rem calc(-1 * var(--content-padding)) 1.5rem;
+    padding: 1.5rem var(--content-padding);
+    border-bottom: 1px solid var(--line);
+    border-radius: var(--radius-large) var(--radius-large) 0 0;
+    background: var(--surface);
+}
+
+.page-context .page-heading {
+    margin-bottom: 0;
+}
+
+.page-context-bar {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 1rem;
+}
+
+html:not(.page-context-minimized) .page-context-bar {
+    position: absolute;
+    top: 1rem;
+    right: 1rem;
+}
+
+html:not(.page-context-minimized) .page-heading {
+    padding-right: 2.5rem;
+}
+
+.page-context-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    flex-shrink: 0;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    color: var(--muted);
+    background: var(--hover);
+    border-radius: var(--radius-full);
+}
+
+.page-context-toggle .fi {
+    margin: 0;
+    font-size: 1.35rem;
+    transform: rotate(180deg);
+}
+
+.page-context-minimized .page-context-toggle .fi {
+    transform: rotate(0);
+}
+
+.page-context-toggle:hover {
+    background: var(--surface-high);
+}
+
+.page-context-compact {
+    display: none;
+    align-items: baseline;
+    flex: 1;
+    min-width: 0;
+    flex-wrap: wrap;
+    gap: 0.35rem 0.65rem;
+}
+
+.page-context-compact h1 {
+    max-width: 100%;
+    margin: 0;
+    font-size: 1.1rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.page-context-kind,
+.page-context-current {
+    color: var(--muted);
+    font-size: 0.8rem;
+}
+
+.page-context-minimized .page-context-compact {
+    display: flex;
+}
+
+.page-context-minimized #page-context-content {
+    display: none;
+}
+
+.page-context-minimized .admin-content > .page-context {
+    padding-block: 0.65rem;
+}
+
+.page-context-minimized .page-context-bar {
+    margin-bottom: 0;
+}
+
+.page-context .detail-nav {
+    margin: 1rem 0 0;
+}
+
+.page-context .detail-nav a {
+    padding: 0.35rem 0.6rem;
+    border-radius: var(--radius-full);
+}
+
+.page-context .detail-nav a[aria-current="location"] {
+    color: var(--green-dark);
+    background: var(--green-soft);
+    font-weight: 600;
+}
+
+.admin-content [id] {
+    scroll-margin-top: calc(var(--app-bar-height) + var(--page-context-height, 180px) + 1rem);
+}
+
+.admin-main .site-footer {
+    border-top: 0;
+    background: transparent;
+    padding-inline: 0.5rem;
+}
+
+/* Browser zoom reduces the available height as well as the width. */
+@media (max-height: 650px) {
+    .admin-content > .page-context {
+        padding-block: 0.65rem;
+    }
+
+    #page-context-content {
+        max-height: max(5rem, calc(45dvh - 5rem));
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        scrollbar-gutter: stable;
+    }
+
+    .page-context .page-heading--split {
+        gap: 0.75rem;
+    }
+
+    .page-context .detail-nav {
+        gap: 0.35rem;
+        margin-top: 0.65rem;
+    }
+}
+
+@media (max-width: 480px) {
+    .admin-brand-text strong {
+        font-size: 1rem;
+    }
+}
+
+@media (max-width: 640px) {
+    .app-bar {
+            padding-right: 0.5rem;
+        }
+
+    .admin-brand-text small {
+            display: none;
+        }
+
+    .sidebar-toggle {
+            display: none;
+        }
+
+    .admin-sidebar {
+            width: var(--sidebar-collapsed-width);
+            overflow: visible;
+        }
+
+    .sidebar-nav {
+            padding-inline: 0;
+            justify-items: center;
+        }
+
+    .sidebar-link {
+            justify-content: center;
+            width: 56px;
+            height: 40px;
+            padding: 0;
+            border-radius: 999px;
+        }
+
+    .sidebar-nav > .sidebar-link,
+        .sidebar-group {
+            margin: 4px 0;
+        }
+
+    .sidebar-label,
+        .sidebar-group-toggle,
+        .sidebar-submenu {
+            display: none;
+        }
+
+    .admin-main {
+            padding-right: 0.5rem;
+        }
+}
+
+.page-context-toggle [data-toggle-label] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+
+.sidebar-group-toggle .fi { font-size: 22px; }
+
+.sidebar-sublink.active {
+    color: var(--green-dark);
+    background: var(--green-faint);
+}
+
+/* Dashboard illustration stays clear of the heading and action slot. */
+html:not(.page-context-minimized) .dashboard-page .admin-content > .page-context {
+    padding-block: 2rem;
+    border-bottom: none;
+    background: var(--green-faint) url("../images/growth.svg") no-repeat right 3rem bottom / 19rem auto;
+}
+
+html:not(.page-context-minimized) .dashboard-page .page-heading {
+    padding-right: 22rem;
+    align-items: center;
+    gap: 1rem;
+}
+
+.dashboard-page .page-heading .eyebrow { color: var(--green); }
+
+@media (max-width: 1200px) {
+    html:not(.page-context-minimized) .dashboard-page .admin-content > .page-context {
+        background-size: 25% auto;
+        background-position: right 1.5rem bottom;
+    }
+    html:not(.page-context-minimized) .dashboard-page .page-heading { padding-right: 29%; }
+}
+
+@media (max-width: 900px), (max-height: 650px) {
+    html:not(.page-context-minimized) .dashboard-page .admin-content > .page-context {
+        padding-block: 1.25rem;
+        background-image: none;
+    }
+    html:not(.page-context-minimized) .dashboard-page .page-heading { padding-right: 2.25rem; }
+}
+
+@media (max-width: 640px) {
+    html:not(.page-context-minimized) .page-context-bar { top: 0.7rem; right: 0.7rem; }
+    html:not(.page-context-minimized) .page-heading,
+    html:not(.page-context-minimized) .dashboard-page .page-heading { padding-right: 0; }
+    .page-heading > div:first-child { padding-right: 2rem; }
+    .dashboard-page .page-heading > div > p:last-child { display: none; }
+    .page-context .page-heading--split > div:first-child { flex-basis: auto; }
+    html:not(.page-context-minimized) .dashboard-page .page-heading { align-items: stretch; }
+    .page-context-compact .page-context-kind { display: none; }
+}

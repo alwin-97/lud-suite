@@ -1,0 +1,67 @@
+{% extends "layouts/base.html" %}
+{% load static nav %}
+
+{% block title_prefix %}Let Us Dream {% if user.is_platform_admin %}Admin{% else %}Workspace{% endif %}{% endblock %}
+
+{% block styles %}
+    <link rel="stylesheet" href="{% static 'css/base.css' %}">
+    <link rel="stylesheet" href="{% static 'css/shell.css' %}">
+    <link rel="stylesheet" href="{% static 'css/components.css' %}">
+    <link rel="stylesheet" href="{% static 'css/footer.css' %}">
+    <link rel="stylesheet" href="{% static 'css/utilities.css' %}">
+    {% block page_styles %}{% endblock %}
+{% endblock %}
+
+{% block head %}
+    <script>
+        (function () {
+            try {
+                if (localStorage.getItem('lud-admin-sidebar') === 'collapsed' || window.matchMedia('(max-width: 640px)').matches) {
+                    document.documentElement.classList.add('sidebar-collapsed');
+                }
+                if (localStorage.getItem('lud-page-heading-minimized') === 'true') {
+                    document.documentElement.classList.add('page-context-minimized');
+                }
+            } catch (e) {}
+        })();
+    </script>
+{% endblock %}
+
+{% block body %}
+    {% include "components/forms/drawer_shell.html" %}
+    {% include "components/confirm_dialog.html" only %}
+    {% if user.is_platform_admin %}
+        {% include "components/shell/app_bar.html" with user=user csrf_token=csrf_token subtitle="Admin" home_url=home_url|default:"" only %}
+    {% else %}
+        {% url 'workspace_home' as workspace_url %}
+        {% include "components/shell/app_bar.html" with user=user csrf_token=csrf_token subtitle="Workspace" home_url=workspace_url only %}
+    {% endif %}
+
+    <div class="admin-shell">
+        {% admin_sidebar %}
+
+        <div class="admin-main">
+            <div class="admin-surface">
+                {% include "components/flash_messages.html" with messages=messages variant="admin" only %}
+
+                <main class="admin-content">
+                    {% block page_content %}{% endblock %}
+                </main>
+            </div>
+
+            {% include "components/shell/site_footer.html" with APP_VERSION=APP_VERSION only %}
+        </div>
+    </div>
+{% endblock %}
+
+{% block scripts %}
+    <script src="{% static 'js/components/page-context.js' %}"></script>
+    <script src="{% static 'js/components/resource-members.js' %}"></script>
+    <script src="{% static 'js/components/form-drawer.js' %}"></script>
+    <script src="{% static 'js/components/sidebar.js' %}"></script>
+    <script src="{% static 'js/components/account-menu.js' %}"></script>
+    <script src="{% static 'js/components/confirm.js' %}"></script>
+    <script src="{% static 'js/components/searchable-select.js' %}"></script>
+    <script src="{% static 'js/components/assignment-picker.js' %}"></script>
+    {% block page_scripts %}{% endblock %}
+{% endblock %}
