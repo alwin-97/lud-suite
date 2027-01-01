@@ -1,6 +1,6 @@
-<form method="post" action="{% url 'cohort_status' cohort.pk %}" data-confirm="{% if cohort.is_active %}Deactivate this cohort? Members will lose access through this cohort. Existing records will be kept.{% else %}Reactivate this cohort and restore access for active members?{% endif %}">
+<form method="post" action="{% url 'cohort_status' cohort.pk %}" data-confirm="{% if cohort.is_active %}Deactivate “{{ cohort.name }}”? Members will lose access through this cohort. Existing records will be kept.{% else %}Reactivate “{{ cohort.name }}” and restore access for active members?{% endif %}">
     {% csrf_token %}
     {% if listing %}<input type="hidden" name="listing" value="1">{% endif %}
     <input type="hidden" name="active" value="{% if cohort.is_active %}no{% else %}yes{% endif %}">
-    <button type="submit" class="text-button{% if cohort.is_active %} text-button--danger{% endif %}">{% if cohort.is_active %}Deactivate{% else %}Activate{% endif %}</button>
+    <button type="submit" class="text-button{% if cohort.is_active %} text-button--danger{% endif %}">{% if listing %}<i class="fi {% if cohort.is_active %}fi-rr-pause{% else %}fi-rr-play{% endif %}" aria-hidden="true"></i>{% endif %}{% if cohort.is_active %}Deactivate{% else %}Activate{% endif %}{% if listing %} cohort{% endif %}</button>
 </form>

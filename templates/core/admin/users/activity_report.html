@@ -14,7 +14,10 @@
 {% block page_content %}
 {% page_header eyebrow="Activity reports" title=target_user.get_full_name|default:target_user.email description=target_user.email %}
     <div class="u-flex u-gap-0-5 u-wrap page-heading-actions btn-no-print">
-        {% if user.is_dreams_admin %}
+        {% if report_cohort %}
+            {% cohort_home_url report_cohort as back_url %}
+            <a href="{{ back_url }}" class="button button--secondary">Back to cohort</a>
+        {% elif user.is_dreams_admin %}
             <a href="{% url 'platform_user_list' %}" class="button button--secondary">
                 <i class="fi fi-rr-arrow-left" aria-hidden="true"></i> All users
             </a>
@@ -165,9 +168,9 @@
                                 </a>
                             {% endif %}
                             {% if rep.can_delete %}
-                                <form method="post" action="{% url 'user_activity_report_delete' target_user.pk rep.pk %}" data-confirm="Delete this activity report?" class="u-inline">
+                                <form method="post" action="{% url 'user_activity_report_delete' target_user.pk rep.pk %}" data-confirm="Deactivate this activity report?" class="u-inline">
                                     {% csrf_token %}
-                                    <button type="submit" class="text-button text-button--danger" title="Delete report"><i class="fi fi-rr-trash" aria-hidden="true"></i></button>
+                                    <button type="submit" class="text-button text-button--danger" title="Deactivate report"><i class="fi fi-rr-pause" aria-hidden="true"></i></button>
                                 </form>
                             {% endif %}
                         </div>

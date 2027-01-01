@@ -19,11 +19,8 @@
 {% has_perm "activities" "read" cohort as can_read_activity %}
 {% with location=cohort.chapter.location %}
 {% page_header eyebrow=location.name|add:" · "|add:cohort.name title=term.name description=cohort.chapter.name|add:" · "|add:cohort.chapter.location.name %}
-    {% if user.is_dreams_admin or can_update_term %}
-        <a href="{% url 'cohort_manage' cohort.pk %}#terms" class="button button--secondary">Back to cohort</a>
-    {% else %}
-        <a href="{% url 'workspace_home' %}#cohort-{{ cohort.pk }}" class="button button--secondary">Back to workspace</a>
-    {% endif %}
+    {% cohort_home_url cohort as back_url %}
+    <a href="{{ back_url }}" class="button button--secondary"><i class="fi fi-rr-arrow-left" aria-hidden="true"></i> Back to cohort</a>
     {% if user.is_dreams_admin %}<a href="{% url 'term_settings' cohort.pk term.pk %}" class="button button--secondary">Term settings</a>{% endif %}
     {% if can_update_term %}
         <a href="{% url 'cohort_term_edit' cohort.pk term.pk %}" data-form-drawer class="button button--secondary"><i class="fi fi-rr-pencil" aria-hidden="true"></i> Edit term</a>
@@ -33,10 +30,10 @@
 
 <div class="term-detail">
 <section class="stat-grid" aria-label="Term resource totals">
-    {% include "components/stat_card.html" with value=resources|length label="Resources" only %}
-    {% include "components/stat_card.html" with value=tasks|length label="Tasks" only %}
-    {% include "components/stat_card.html" with value=questions|length label="Questions" only %}
-    {% include "components/stat_card.html" with value=activities|length label="Activities" only %}
+    {% include "components/stat_card.html" with value=resources|length label="Resources" href="#resources" only %}
+    {% include "components/stat_card.html" with value=tasks|length label="Tasks" href="#tasks" only %}
+    {% include "components/stat_card.html" with value=questions|length label="Questions" href="#questions" only %}
+    {% include "components/stat_card.html" with value=activities|length label="Activities" href="#activities" only %}
 </section>
 
 <div class="u-panel term-overview">
@@ -50,10 +47,10 @@
                 </span>
             {% endif %}
         </div>
-        {% if can_delete_term %}
-            <form method="post" action="{% url 'cohort_term_delete' cohort.pk term.pk %}" data-confirm="Are you sure you want to delete this term and all attached resources?">
+        {% if can_delete_term and term.is_active %}
+            <form method="post" action="{% url 'cohort_term_delete' cohort.pk term.pk %}" data-confirm="Deactivate this term? Resources and evaluations will be retained.">
                 {% csrf_token %}
-                <button type="submit" class="text-button text-button--danger"><i class="fi fi-rr-trash" aria-hidden="true"></i> Delete term</button>
+                <button type="submit" class="text-button text-button--danger"><i class="fi fi-rr-pause" aria-hidden="true"></i> Deactivate term</button>
             </form>
         {% endif %}
     </div>
@@ -63,7 +60,7 @@
 </div>
 {% endwith %}
 
-<section class="section-block">
+<section class="section-block" id="resources">
     <div class="section-heading">
         <div>
             <p class="eyebrow">Learning materials</p>
@@ -106,9 +103,9 @@
                         </a>
                     {% endif %}
                     {% if can_delete_resource %}
-                        <form method="post" action="{% url 'cohort_term_resource_delete' cohort.pk term.pk doc.pk %}" data-confirm="Remove this document?">
+                        <form method="post" action="{% url 'cohort_term_resource_delete' cohort.pk term.pk doc.pk %}" data-confirm="Deactivate this document?">
                             {% csrf_token %}
-                            <button type="submit" class="text-button text-button--danger" title="Delete document"><i class="fi fi-rr-trash" aria-hidden="true"></i></button>
+                            <button type="submit" class="text-button text-button--danger" title="Deactivate document"><i class="fi fi-rr-pause" aria-hidden="true"></i></button>
                         </form>
                     {% endif %}
                 </div>
@@ -143,9 +140,9 @@
                             </a>
                         {% endif %}
                         {% if can_delete_resource %}
-                            <form method="post" action="{% url 'cohort_term_resource_delete' cohort.pk term.pk img.pk %}" data-confirm="Remove this image?">
+                            <form method="post" action="{% url 'cohort_term_resource_delete' cohort.pk term.pk img.pk %}" data-confirm="Deactivate this image?">
                                 {% csrf_token %}
-                                <button type="submit" class="text-button text-button--danger" title="Delete image"><i class="fi fi-rr-trash" aria-hidden="true"></i></button>
+                                <button type="submit" class="text-button text-button--danger" title="Deactivate image"><i class="fi fi-rr-pause" aria-hidden="true"></i></button>
                             </form>
                         {% endif %}
                     </div>
@@ -181,9 +178,9 @@
                 </div>
                 <div>
                     {% if can_delete_resource %}
-                        <form method="post" action="{% url 'cohort_term_resource_delete' cohort.pk term.pk link.pk %}" data-confirm="Remove this link?">
+                        <form method="post" action="{% url 'cohort_term_resource_delete' cohort.pk term.pk link.pk %}" data-confirm="Deactivate this link?">
                             {% csrf_token %}
-                            <button type="submit" class="text-button text-button--danger" title="Delete link"><i class="fi fi-rr-trash" aria-hidden="true"></i></button>
+                            <button type="submit" class="text-button text-button--danger" title="Deactivate link"><i class="fi fi-rr-pause" aria-hidden="true"></i></button>
                         </form>
                     {% endif %}
                 </div>
@@ -196,7 +193,7 @@
 </section>
 
 {# Section: Tasks & Assignments #}
-<section class="section-block">
+<section class="section-block" id="tasks">
     <div class="u-row-between u-wrap u-gap-1 section-heading">
         <div>
             <p class="eyebrow">Assignments &amp; Deliverables</p>
@@ -218,6 +215,7 @@
                     <div>
                         <div class="u-row-center u-gap-0-5 u-mb-0-25 u-wrap">
                             <span class="role-chip">{{ task.get_target_audience_display }}</span>
+                            {% if not task.is_active %}{% status_badge task.is_active %}{% endif %}
                             <span class="u-bg-blue-soft u-color-blue role-chip">
                                 Points: {{ task.points }}
                             </span>
@@ -254,7 +252,7 @@
 </section>
 
 {# Section: Questions & Reflections #}
-<section class="section-block">
+<section class="section-block" id="questions">
     <div class="u-row-between u-wrap u-gap-1 section-heading">
         <div>
             <p class="eyebrow">Inquiries &amp; Assessments</p>
@@ -276,6 +274,7 @@
                     <div>
                         <div class="u-row-center u-gap-0-5 u-mb-0-25 u-wrap">
                             <span class="role-chip">{{ q.get_target_audience_display }}</span>
+                            {% if not q.is_active %}{% status_badge q.is_active %}{% endif %}
                             {% if q.is_required %}
                                 <span class="u-bg-danger-soft u-color-danger role-chip">Required</span>
                             {% endif %}
@@ -315,7 +314,7 @@
 </section>
 
 {# Section: Planned Activities for this Term #}
-<section class="section-block">
+<section class="section-block" id="activities">
     <div class="u-row-between u-wrap u-gap-1 section-heading">
         <div>
             <p class="eyebrow">Timeline Planning</p>
@@ -327,7 +326,7 @@
                 <i class="fi fi-rr-time-forward" aria-hidden="true"></i> Complete timeline
             </a>
             {% endif %}
-            {% if can_create_activity %}
+            {% if can_create_activity and term.is_active %}
                 <a href="{% url 'cohort_activity_create' cohort.pk %}?term={{ term.pk }}" data-form-drawer class="button button--primary button--sm">
                     <i class="fi fi-rr-plus" aria-hidden="true"></i> Plan activity
                 </a>
@@ -358,9 +357,9 @@
                         </a>
                         {% endif %}
                         {% if can_delete_activity %}
-                        <form method="post" action="{% url 'cohort_activity_delete' cohort.pk act.pk %}" data-confirm="Remove this activity?">
+                        <form method="post" action="{% url 'cohort_activity_delete' cohort.pk act.pk %}" data-confirm="Deactivate this activity?">
                             {% csrf_token %}
-                            <button type="submit" class="text-button text-button--danger" title="Delete activity"><i class="fi fi-rr-trash" aria-hidden="true"></i></button>
+                            <button type="submit" class="text-button text-button--danger" title="Deactivate activity"><i class="fi fi-rr-pause" aria-hidden="true"></i></button>
                         </form>
                         {% endif %}
                     </div>

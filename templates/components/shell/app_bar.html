@@ -1,6 +1,6 @@
 {% url 'admin_dashboard' as dashboard_url %}
 <header class="app-bar">
-    {% if not hide_sidebar %}<button type="button" class="icon-button sidebar-toggle" id="sidebarToggle" aria-label="Collapse sidebar" aria-expanded="true">
+    {% if not hide_sidebar %}<button type="button" class="icon-button sidebar-toggle" id="sidebarToggle" aria-controls="sidebar" aria-label="Collapse sidebar" aria-expanded="true">
         <i class="fi fi-rr-menu-burger" aria-hidden="true"></i>
     </button>{% endif %}
     {% include "components/brand_mark.html" with variant="app-bar" href=home_url|default:dashboard_url subtitle=subtitle only %}

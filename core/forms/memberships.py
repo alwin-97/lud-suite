@@ -50,7 +50,7 @@ class ResourceMembersForm(forms.Form):
              + (" (account inactive)" if not m.user.is_active else "")) for m in self.memberships
         ]
         self.initial["active_memberships"] = [str(m.pk) for m in self.memberships if m.is_active]
-        self.fields["users"].queryset = CustomUser.objects.filter(applications__slug="dreams").order_by("first_name", "last_name", "email")
+        self.fields["users"].queryset = CustomUser.objects.dreams_users().order_by("first_name", "last_name", "email")
         for field in self.fields.values():
             field.widget.attrs["class"] = "checkbox-input" if isinstance(field.widget, forms.CheckboxInput) else "form-control"
 
@@ -93,7 +93,7 @@ class ResourceMembersForm(forms.Form):
             user = CustomUser(username=email, email=email, first_name=first, last_name=last)
             user.set_unusable_password()
             user.save()
-            user.applications.add(Application.objects.get(slug="dreams"))
+            Application.objects.get(slug="dreams").grant(user)
             log_change(actor, ChangeHistory.Action.CREATE, "User", str(user),
                        f"Created {user.email} while adding members to {scope.name}.",
                        entity_id=user.pk, details={"user_id": user.pk, "email": user.email,

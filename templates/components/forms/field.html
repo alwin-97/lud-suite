@@ -1,7 +1,9 @@
 {# Field group for every StyledModelForm field (ProjectFormRenderer.field_template_name). #}
-<div class="form-field{% if field.widget_type == 'checkbox' %} form-field--checkbox{% endif %}{% with extra=field.form.field_wrapper_classes %}{% for name, classes in extra.items %}{% if name == field.name %} {{ classes }}{% endif %}{% endfor %}{% endwith %}">
+<div class="form-field{% if field.field.required %} form-field--required{% endif %}{% if field.widget_type == 'checkbox' %} form-field--checkbox{% endif %}{% with extra=field.form.field_wrapper_classes %}{% for name, classes in extra.items %}{% if name == field.name %} {{ classes }}{% endif %}{% endfor %}{% endwith %}">
     {% if field.field.widget.is_rating_scale %}<span id="{{ field.auto_id }}_label">{{ field.label }}</span>{% else %}{{ field.label_tag }}{% endif %}
     {{ field }}
-    {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
-    {% for error in field.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+    {% if field.help_text %}<small id="{{ field.auto_id }}_helptext">{{ field.help_text }}</small>{% endif %}
+    {% if field.errors %}
+        <div id="{{ field.auto_id }}_error">{% for error in field.errors %}<span class="field-error">{{ error }}</span>{% endfor %}</div>
+    {% endif %}
 </div>

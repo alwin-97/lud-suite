@@ -7,6 +7,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.core.validators import URLValidator
 from django.db import transaction
+from django.db.models import Prefetch
 from django.http import HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -14,7 +15,7 @@ from django.views.decorators.debug import sensitive_post_parameters
 
 from core.forms.base import StyledModelForm
 from core.forms.users import CentralUserForm
-from core.models import Application, CustomUser, DreamsSettings
+from core.models import Application, ApplicationGrant, CustomUser, DreamsSettings
 
 
 class ApplicationForm(StyledModelForm):
@@ -96,7 +97,10 @@ def directory(request, applications=False):
     if not request.user.is_platform_admin:
         raise PermissionDenied
     rows = (Application.objects.all() if applications else
-            CustomUser.objects.prefetch_related("applications").order_by("username"))
+            CustomUser.objects.prefetch_related(Prefetch(
+                "app_grants", queryset=ApplicationGrant.objects.filter(is_active=True).select_related("application"),
+                to_attr="active_grants",
+            )).order_by("username"))
     return render(request, "core/portal/directory.html", {
         "portal": True, "applications": applications, "rows": rows,
         "title": "Applications" if applications else "Platform users",

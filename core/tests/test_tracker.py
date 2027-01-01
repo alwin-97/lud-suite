@@ -1,9 +1,10 @@
 from io import BytesIO
 
+from django.test import Client
 from django.urls import reverse
 from openpyxl import load_workbook
 
-from core.models import CohortMembership as Role, EvaluationMeasure, MenteeEvaluation, MentorAssignment
+from core.models import CohortMembership as Role, EvaluationMeasure, MenteeEvaluation, MenteeObservation, MentorAssignment
 from core.tests.base import PlatformTestCase
 
 
@@ -20,14 +21,24 @@ class TrackerTests(PlatformTestCase):
         self.child.save()
         self.other = self.create_member("other@example.org", cohort=self.c)
         self.pair = MentorAssignment.objects.create(cohort=self.c, mentor=self.mentor, mentee=self.child)
+        second = self.create_member("second@example.org", Role.MENTOR, self.c)
+        MentorAssignment.objects.create(cohort=self.c, mentor=second, mentee=self.other)
+        self.mentor_clients = {self.child.pk: Client(), self.other.pk: Client()}
+        self.mentor_clients[self.child.pk].force_login(self.mentor)
+        self.mentor_clients[self.other.pk].force_login(second)
         self.page = reverse("tracker", args=[self.c.pk])
         self.evaluate = reverse("evaluation_create", args=[self.c.pk, self.t.pk])
         self.configure = reverse("measure_import", args=[self.c.pk, self.t.pk])
         self.client.force_login(self.admin)
         self.assertEqual(self.client.post(self.configure, {"source": "year-1"}, **self.drawer).json(), {"saved": True})
 
+    def score(self, data):
+        """Save an evaluation as the mentee's own mentor."""
+        response = self.mentor_clients[data["mentee"]].post(self.evaluate, data, **self.drawer)
+        self.assertEqual(response.json(), {"saved": True})
+
     def payload(self):
-        response = self.client.get(self.evaluate, **self.drawer)
+        response = self.mentor_clients[self.child.pk].get(self.evaluate, **self.drawer)
         form = response.context["form"]
         return {
             "mentee": self.child.pk, "date": "2026-06-10", "session_type": "camp",
@@ -36,6 +47,44 @@ class TrackerTests(PlatformTestCase):
             "rubric": form.initial["rubric"],
             **{f"score_{m.pk}": i for i, m in enumerate(self.t.measures.all(), 1)},
         }
+
+    def test_backdated_evaluation_notice_opens_the_saved_session(self):
+        self.client.force_login(self.mentor)
+        data = self.payload()
+        for _ in range(10):
+            self.client.post(self.evaluate, data, **self.drawer)
+        self.client.post(self.evaluate, {**data, "date": "2026-05-01"}, **self.drawer)
+        record = self.t.evaluations.latest("pk")
+        destination = reverse("tracker", args=[self.c.pk], query={
+            "term": self.t.pk, "mentee": self.child.pk, "page": 2,
+        }, fragment=f"session-{record.pk}")
+        page = self.client.get(reverse("workspace_home"))
+        self.assertContains(page, f'href="{destination.replace("&", "&amp;")}">View evaluation</a>')
+        self.assertContains(self.client.get(destination), f'id="session-{record.pk}"')
+
+    def test_scoring_guidance_follows_access_and_setup(self):
+        self.t.measures.all().update(is_active=False)
+        self.assertContains(self.client.get(self.page), "Set up measures")
+        self.client.force_login(self.mentor)
+        self.assertContains(self.client.get(self.page), "activate evaluation measures")
+        self.pair.deactivate()
+        self.assertContains(self.client.get(self.page), "assign you an active mentee")
+        self.client.force_login(self.child)
+        self.assertNotContains(self.client.get(self.page), "Set up measures")
+
+    def test_term_deactivation_keeps_evaluations_and_restores_access(self):
+        data = self.payload()
+        self.score(data)
+        record = self.t.evaluations.get()
+        self.client.post(reverse("cohort_term_delete", args=[self.c.pk, self.t.pk]))
+        self.t.refresh_from_db()
+        self.assertFalse(self.t.is_active)
+        self.assertEqual(self.t.evaluations.get(), record)
+        self.client.force_login(self.child)
+        self.assertNotContains(self.client.get(self.page), data["remarks"])
+        self.t.is_active = True
+        self.t.save()
+        self.assertContains(self.client.get(self.page), data["remarks"])
 
     def test_assigned_only_and_repeated_sessions(self):
         self.client.force_login(self.mentor)
@@ -61,8 +110,8 @@ class TrackerTests(PlatformTestCase):
 
     def test_mentee_sees_only_own_feedback_and_exports(self):
         data = self.payload()
-        self.client.post(self.evaluate, data)
-        self.client.post(self.evaluate, {**data, "mentee": self.other.pk, "remarks": "Other feedback"})
+        self.score(data)
+        self.score({**data, "mentee": self.other.pk, "remarks": "Other feedback"})
         self.client.force_login(self.child)
         page = self.client.get(self.page)
         self.assertContains(page, data["remarks"])
@@ -80,7 +129,7 @@ class TrackerTests(PlatformTestCase):
     def test_whole_cohort_import_and_conflicts_are_atomic(self):
         destination = self.create_cohort(name="Destination")[2]
         url = reverse("tracker_import", args=[destination.pk])
-        self.client.post(self.evaluate, self.payload())
+        self.score(self.payload())
         response = self.client.post(url, {"source": self.c.pk}, **self.drawer)
         self.assertEqual(response.json(), {"saved": True})
         term = destination.terms.get()
@@ -109,12 +158,14 @@ class TrackerTests(PlatformTestCase):
             person = self.create_member(f"{role}@example.org", role, self.c)
             self.client.force_login(person)
             self.assertEqual(self.client.get(self.configure).status_code, configure)
-            self.assertEqual(self.client.get(self.evaluate).status_code, 200)
+            self.assertEqual(self.client.get(self.evaluate).status_code, 403)
             self.assertEqual(self.client.post(status, {"active": "no"}).status_code, 403)
         self.client.force_login(self.admin)
-        self.client.post(self.evaluate, self.payload())
+        self.score(self.payload())
+        mentor = self.mentor_clients[self.child.pk]
+        self.assertEqual(mentor.get(self.evaluate).status_code, 200)
         self.client.post(status, {"active": "no"})
-        self.assertEqual(self.client.get(self.evaluate).status_code, 403)
+        self.assertEqual(mentor.get(self.evaluate).status_code, 403)
         self.client.force_login(self.child)
         self.assertEqual(self.client.get(self.page).status_code, 403)
         self.client.force_login(self.admin)
@@ -128,7 +179,7 @@ class TrackerTests(PlatformTestCase):
         fields = dict(name="Cooperation", guidance="Shares materials", sequence=6, is_active="on",
                       **{f"rating_{i}": f"Behavior {i}" for i in range(1, 6)})
         self.assertEqual(self.client.post(url, fields, **self.drawer).json(), {"saved": True})
-        self.assertContains(self.client.post(self.evaluate, data), "measures changed")
+        self.assertContains(self.mentor_clients[self.child.pk].post(self.evaluate, data), "measures changed")
         measure = self.t.measures.get(name="Cooperation")
         fields.pop("is_active")
         edit = reverse("measure_edit", args=[self.c.pk, self.t.pk, measure.pk])
@@ -172,11 +223,11 @@ class TrackerTests(PlatformTestCase):
     def test_cohort_observations_drawer_is_filtered_and_permission_scoped(self):
         url = reverse("cohort_observations", args=[self.c.pk])
         self.assertContains(self.client.get(reverse("cohort_list")), f'href="{url}"')
-        self.assertContains(self.client.get(url), "No mentor observations recorded")
+        self.assertContains(self.client.get(url), "No observations recorded")
         data = self.payload()
         data[f"observation_{self.t.measures.first().pk}"] = "Shared a personal example."
-        self.client.post(self.evaluate, data)
-        self.client.post(self.evaluate, {**data, "mentee": self.other.pk, "remarks": "Different participant"})
+        self.score(data)
+        self.score({**data, "mentee": self.other.pk, "remarks": "Different participant"})
         result = self.client.get(url, {"mentee": self.child.pk, "term": self.t.pk}, **self.drawer)
         for value in ["data-drawer-title", data["remarks"], data["action_plan"], "Shared a personal example.", "3.00 / 5"]:
             self.assertContains(result, value)
@@ -194,12 +245,13 @@ class TrackerTests(PlatformTestCase):
     def test_tracker_tabs_and_session_pages(self):
         data = self.payload()
         for _ in range(11):
-            self.client.post(self.evaluate, data, **self.drawer)
+            self.score(data)
         filters = {"term": self.t.pk, "mentee": self.child.pk}
         page = self.client.get(self.page, filters)
         self.assertContains(page, 'class="tracker-record"', count=10)
         self.assertContains(page, "Page 1 of 2")
-        self.assertContains(page, "Score mentee")
+        self.assertNotContains(page, "Score mentee")
+        self.assertContains(self.mentor_clients[self.child.pk].get(self.page, filters), "Score mentee")
         self.assertNotContains(page, "Mentor completion")
         self.assertNotContains(page, "Import across terms")
         self.assertContains(self.client.get(self.page, {**filters, "page": 2}), 'class="tracker-record"', count=1)
@@ -212,3 +264,51 @@ class TrackerTests(PlatformTestCase):
         self.assertNotContains(restricted, "Import across terms")
         self.assertNotContains(restricted, "Score mentee")
         self.assertContains(restricted, "A useful observation")
+
+    def test_supporters_share_observations_but_only_mentors_score(self):
+        add = reverse("observation_create", args=[self.c.pk])
+        shared = reverse("cohort_observations", args=[self.c.pk])
+        senior = self.create_member("senior@example.org", Role.SENIOR_MEMBER, self.c)
+        leader = self.create_member("leader@example.org", Role.COMMUNITY_LEADER, self.c)
+        evaluation = self.payload()
+        writers = [(self.mentor, "Mentor"), (senior, "Senior Mentor / Member"),
+                   (leader, "Community Leader"), (self.admin, "Administrator")]
+        for person, role in writers:
+            self.client.force_login(person)
+            self.assertContains(self.client.get(self.page), "Add observation")
+            if person != self.mentor:
+                self.assertEqual(self.client.post(self.evaluate, evaluation).status_code, 403)
+                self.assertNotContains(self.client.get(self.page), "Score mentee")
+            data = {"mentee": self.child.pk, "term": self.t.pk, "date": "2026-06-11", "note": f"Note from {role}"}
+            self.assertEqual(self.client.post(add, data, **self.drawer).json(), {"saved": True})
+            note = MenteeObservation.objects.get(author=person)
+            self.assertEqual((note.author_role, note.mentee), (role, self.child))
+        self.assertFalse(MenteeEvaluation.objects.exists())
+        self.score(evaluation)
+        for viewer in [self.mentor, senior, leader, self.admin, self.child]:
+            self.client.force_login(viewer)
+            for response in (self.client.get(self.page, {"tab": "observations"}), self.client.get(shared, **self.drawer)):
+                self.assertContains(response, evaluation["remarks"])
+                for _, role in writers:
+                    self.assertContains(response, f"Note from {role}")
+
+        self.client.force_login(self.child)
+        self.assertNotContains(self.client.get(self.page), "Add observation")
+        self.assertEqual(self.client.get(add).status_code, 403)
+        self.client.force_login(self.other)
+        self.assertNotContains(self.client.get(shared), "Note from")
+        second = self.mentor_clients[self.other.pk]
+        self.assertNotContains(second.get(shared), "Note from")
+        self.assertEqual(second.get(add, {"mentee": self.child.pk}).status_code, 404)
+        invalid = second.post(add, {"mentee": self.child.pk, "term": self.t.pk, "date": "2026-06-11", "note": "No"})
+        self.assertIn("mentee", invalid.context["form"].errors)
+        self.assertEqual(MenteeObservation.objects.count(), 4)
+
+    def test_supervising_mentor_scores_only_assigned_mentees(self):
+        self.c.memberships.create(user=self.mentor, role=Role.COMMUNITY_LEADER)
+        self.client.force_login(self.mentor)
+        data = self.payload()
+        invalid = self.client.post(self.evaluate, {**data, "mentee": self.other.pk})
+        self.assertIn("mentee", invalid.context["form"].errors)
+        self.assertEqual(self.client.get(self.evaluate, {"mentee": self.other.pk}).status_code, 404)
+        self.assertEqual(self.client.post(self.evaluate, data, **self.drawer).json(), {"saved": True})

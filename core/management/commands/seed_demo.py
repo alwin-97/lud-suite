@@ -35,7 +35,7 @@ class Command(BaseCommand):
                 dreams_admin=username == "dreams",
             )
             if username != "visitor":
-                dreams.users.add(user)
+                dreams.grant(user)
             users[username] = user
             self.stdout.write(f"{username}\t{password}")
         year = localdate().year

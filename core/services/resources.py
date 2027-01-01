@@ -47,7 +47,7 @@ class ResourceAccess:
         self.rules = {}
         if self.admin or not user.is_authenticated or not user.is_active:
             return
-        self.rules = {rule.role: rule for rule in RolePermission.objects.filter(resource="resources")}
+        self.rules = {rule.role: rule for rule in RolePermission.active.filter(resource="resources")}
         memberships = user.scope_memberships.filter(is_active=True).select_related(
             "user", "location", "chapter__location"
         )

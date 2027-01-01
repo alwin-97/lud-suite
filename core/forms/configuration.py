@@ -142,7 +142,7 @@ class CohortMemberForm(StyledModelForm):
             user=OuterRef("pk"), cohort__chapter__location=cohort.chapter.location
         )
         self.fields["user"].queryset = (
-            CustomUser.objects.filter(applications__slug="dreams", is_active=True, is_superuser=False)
+            CustomUser.objects.dreams_users().filter(is_active=True, is_superuser=False)
             .exclude(role=CustomUser.ADMIN)
             .annotate(linked=Exists(linked))
             .prefetch_related(
@@ -430,8 +430,8 @@ class MentorAssignmentForm(StyledModelForm):
         super().__init__(*args, **kwargs)
         self.cohort = cohort
         if cohort:
-            self.fields["mentor"].queryset = cohort.get_mentors()
-            self.fields["mentee"].queryset = cohort.get_mentees()
+            self.fields["mentor"].queryset = cohort.get_mentors().filter(is_active=True)
+            self.fields["mentee"].queryset = cohort.get_mentees().filter(is_active=True)
 
     def clean(self):
         cleaned = super().clean()

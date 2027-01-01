@@ -46,6 +46,8 @@ configuration_patterns = [
          {"operation": "import"}, name="tracker_import"),
     path("cohorts/<int:cohort_id>/observations/", tracker.tracker,
          {"observations": True}, name="cohort_observations"),
+    path("cohorts/<int:cohort_id>/observations/new/", tracker.tracker_form,
+         {"operation": "observe"}, name="observation_create"),
     path("cohorts/<int:cohort_id>/tracker/", tracker.tracker, name="tracker"),
     path("cohorts/<int:cohort_id>/terms/<int:term_id>/measures/new/", tracker.tracker_form,
          {"operation": "measure"}, name="measure_create"),

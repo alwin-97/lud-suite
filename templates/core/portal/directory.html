@@ -11,7 +11,7 @@
     <a class="button button--primary" data-form-drawer href="{% url create %}">+ Add {% if applications %}application{% else %}user{% endif %}</a>
 {% endpage_header %}
 {% data_table id="directory-table" empty="No entries yet." %}
-<thead><tr>{% if applications %}<th>Application</th><th>Destination</th><th>Availability</th>{% else %}<th>User</th><th>Email</th><th>Access</th>{% endif %}<th>Status</th><th>Actions</th></tr></thead>
+<thead><tr>{% if applications %}<th>Application</th><th>Destination</th><th>Availability</th>{% else %}<th>User</th><th>Email</th><th>Access</th>{% endif %}<th>Status</th><th class="actions-column">Actions</th></tr></thead>
 <tbody>
 {% for row in rows %}
 <tr>
@@ -19,7 +19,7 @@
     <td>{{ row.name }}</td><td>{{ row.url }}</td><td>{% if row.public %}All users{% else %}Assigned users{% endif %}</td>
     {% else %}
     <td>{{ row }}<br><small>{{ row.username }}</small></td><td>{{ row.email }}</td>
-    <td>{% if row.is_platform_admin %}Platform administrator{% else %}{% if row.dreams_admin %}DREAMS administrator<br>{% endif %}{{ row.applications.all|join:", "|default:"Public applications only" }}{% endif %}</td>
+    <td>{% if row.is_platform_admin %}Platform administrator{% else %}{% if row.dreams_admin %}DREAMS administrator<br>{% endif %}{{ row.active_grants|join:", "|default:"Public applications only" }}{% endif %}</td>
     {% endif %}
     <td>{% status_badge row.is_active %}</td>
     <td><a class="button button--secondary" data-form-drawer href="{% url edit row.pk %}">Edit</a></td>

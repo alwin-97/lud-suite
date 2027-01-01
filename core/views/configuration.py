@@ -21,6 +21,7 @@ from core.forms import (
     TermResourceForm,
 )
 from core.models import (
+    ACTIVE_MEMBERSHIP_FILTER,
     ChangeHistory,
     Chapter,
     Cohort,
@@ -38,12 +39,13 @@ from core.permissions import (
     AdminRequiredMixin,
     RoleAccessRequiredMixin,
     has_role_permission,
+    mark_report_links,
     visible_activities,
     visible_terms,
     visible_work,
 )
 from core.views.mixins import (
-    AdminCreateView, AdminDeleteView, AdminUpdateView, DrawerFormMixin, DrawerResponseMixin,
+    AdminCreateView, AdminDeleteView, AdminUpdateView, DrawerFormMixin, DrawerResponseMixin, save_notice,
 )
 
 
@@ -86,7 +88,6 @@ class LocationUpdateView(AdminUpdateView):
 class LocationDeleteView(AdminDeleteView):
     model = Location
     list_url_name = "location_list"
-    protected_message = "This location is in use by a chapter. Deactivate it instead."
 
 
 # Chapters ------------------------------------------------------------------
@@ -114,12 +115,19 @@ class ChapterUpdateView(AdminUpdateView):
 class ChapterDeleteView(AdminDeleteView):
     model = Chapter
     list_url_name = "chapter_list"
-    protected_message = "This chapter has cohorts. Deactivate it instead."
 
 
 # Cohorts -------------------------------------------------------------------
 
 class CohortListView(AdminRequiredMixin, ListView):
+    def dispatch(self, request, *args, **kwargs):
+        # A shared list link should take members to their own cohort cards.
+        if (request.method == "GET" and request.user.is_authenticated
+                and not request.user.is_dreams_admin
+                and request.user.cohort_memberships.filter(**ACTIVE_MEMBERSHIP_FILTER).exists()):
+            return redirect(reverse("workspace_home", fragment="cohorts"))
+        return super().dispatch(request, *args, **kwargs)
+
     queryset = Cohort.objects.select_related(
         "chapter", "chapter__location"
     ).annotate(
@@ -177,10 +185,13 @@ class CohortManageView(RoleAccessRequiredMixin, DrawerResponseMixin, DetailView)
             record_membership(membership, request.user,
                               ChangeHistory.Action.ACTIVATE if previous is False else ChangeHistory.Action.ALLOCATE,
                               previous)
-            messages.success(
-                request,
-                f"{membership.user} allocated as {membership.get_role_display()}.",
-            )
+            pairing_url = None
+            if (membership.role in (CohortMembership.MENTOR, CohortMembership.MENTEE)
+                    and has_role_permission(request.user, "members", "read", self.object)
+                    and has_role_permission(request.user, "members", "update", self.object)):
+                pairing_url = reverse("cohort_manage", args=[self.object.pk], fragment="pairings")
+            save_notice(request, f"{membership.user} allocated as {membership.get_role_display()}.",
+                        pairing_url, "Mentor assignments")
             return redirect("cohort_manage", cohort_id=self.object.pk)
         if self.is_drawer_request():
             return self.drawer_errors(form)
@@ -188,30 +199,56 @@ class CohortManageView(RoleAccessRequiredMixin, DrawerResponseMixin, DetailView)
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context["form"] = kwargs.get("form") or CohortMemberForm(cohort=self.object)
-        memberships = list(
-            self.object.memberships.select_related("user").order_by(
-                "user__first_name", "user__last_name", "user__email", "role"
+        viewer = self.request.user
+        cohort = self.object
+        sections = [{"anchor": "terms", "label": "Terms"}]
+        context["page_sections"] = sections
+        context["terms"] = list(
+            visible_terms(self.request.user, self.object).annotate(
+                resource_count=Count("resources", filter=Q(resources__is_active=True))
             )
         )
+        can_read_members = has_role_permission(viewer, "members", "read", cohort)
+        can_manage_members = any(
+            has_role_permission(viewer, "members", action, cohort)
+            for action in ("update", "create", "delete")
+        )
+        context["show_people"] = can_read_members and can_manage_members
+        if context["show_people"]:
+            sections.extend([
+                {"anchor": "members", "label": "Members"},
+                {"anchor": "pairings", "label": "Mentor assignments"},
+            ])
+            self.add_people(context, kwargs.get("form"))
+        if has_role_permission(viewer, "audit_log", "read", cohort):
+            sections.append({"anchor": "history", "label": "Audit trail"})
+            context["history"] = list(cohort.change_history.select_related("actor")[:25])
+        return context
+
+    def add_people(self, context, form):
+        viewer = self.request.user
+        cohort = self.object
+        context["form"] = form or CohortMemberForm(cohort=cohort)
+        memberships = list(cohort.memberships.select_related("user").order_by(
+            "user__first_name", "user__last_name", "user__email", "role"
+        ))
         context["memberships"] = memberships
         context["active_member_count"] = sum(m.is_active for m in memberships)
         context["role_counts"] = [
             (label, sum(m.is_active and m.role == code for m in memberships))
             for code, label in CohortMembership.ROLE_CHOICES
         ]
-        context["terms"] = list(
-            visible_terms(self.request.user, self.object).annotate(resource_count=Count("resources"))
-        )
-        if has_role_permission(self.request.user, "audit_log", "read", self.object):
-            context["history"] = list(
-                self.object.change_history.select_related("actor")[:25]
-            )
+        mark_report_links(viewer, memberships)
+        mentees = {m.user_id for m in memberships if m.show_report and m.role == CohortMembership.MENTEE}
         context["mentor_assignments"] = list(
             self.object.mentor_assignments.filter(is_active=True).select_related("mentor", "mentee", "assigned_by")
         )
         context["mentor_assignment_form"] = MentorAssignmentForm(cohort=self.object)
-        return context
+        roles = {m.role for m in memberships if m.is_active and m.user.is_active}
+        context["has_mentor"] = CohortMembership.MENTOR in roles
+        context["has_mentee"] = CohortMembership.MENTEE in roles
+        for assignment in context["mentor_assignments"]:
+            assignment.show_report = assignment.mentee_id in mentees
 
 
 class CohortMemberActionView(RoleAccessRequiredMixin, View):
@@ -301,7 +338,8 @@ class CohortTermCreateView(RoleAccessRequiredMixin, DrawerFormMixin, CreateView)
                 "resource_count": self.object.resources.count(),
             },
         )
-        messages.success(self.request, f"Term '{self.object.name}' created with attached resources.")
+        destination = response.url if visible_terms(self.request.user, self.cohort).filter(pk=self.object.pk).exists() else None
+        save_notice(self.request, f"Term '{self.object.name}' created.", destination, "Open term")
         return response
 
     def get_success_url(self):
@@ -477,22 +515,20 @@ class CohortTermDeleteView(RoleAccessRequiredMixin, DeleteView):
     def get_queryset(self):
         return Term.objects.filter(cohort=self.cohort)
 
+    @transaction.atomic
     def form_valid(self, form):
-        if self.object.evaluations.exists():
-            messages.error(self.request, "This term has evaluations. Deactivate it to keep its history.")
-            return redirect("cohort_manage", cohort_id=self.cohort.pk)
         term_name = self.object.name
         log_change(
             actor=self.request.user,
-            action=ChangeHistory.Action.DELETE,
+            action=ChangeHistory.Action.DEACTIVATE,
             entity_type="Term",
             entity_name=term_name,
             entity_id=self.object.pk,
             cohort=self.cohort,
-            description=f"Deleted term '{term_name}' and all its attached resources.",
+            description=f"Deactivated term '{term_name}'.",
         )
-        self.object.delete()
-        messages.success(self.request, f"Term '{term_name}' and all its resources deleted successfully.")
+        self.object.deactivate()
+        messages.success(self.request, f"Term '{term_name}' deactivated. Resources and evaluations were retained.")
         return redirect("cohort_manage", cohort_id=self.cohort.pk)
 
 
@@ -501,9 +537,10 @@ class CohortTermResourceDeleteView(RoleAccessRequiredMixin, View):
     permission_resource = "resources"
     permission_action = "delete"
 
+    @transaction.atomic
     def post(self, request, cohort_id, term_id, resource_id):
         resource = get_object_or_404(
-            TermResource.objects.select_related("term", "term__cohort"),
+            TermResource.active.select_related("term", "term__cohort"),
             pk=resource_id,
             term_id=term_id,
             term__cohort_id=cohort_id,
@@ -512,7 +549,7 @@ class CohortTermResourceDeleteView(RoleAccessRequiredMixin, View):
         res_type = resource.get_resource_type_display()
         term_name = resource.term.name
         cohort = resource.term.cohort
-        resource.delete()
+        resource.deactivate()
         log_change(
             actor=request.user,
             action=ChangeHistory.Action.REMOVE,
@@ -668,10 +705,11 @@ class CohortMentorUnassignView(RoleAccessRequiredMixin, View):
     permission_resource = "members"
     permission_action = "update"
 
+    @transaction.atomic
     def post(self, request, cohort_id, assignment_id):
         assignment = get_object_or_404(
             MentorAssignment.objects.select_related("cohort", "mentor", "mentee"),
-            pk=assignment_id,
+            pk=assignment_id, is_active=True,
             cohort_id=cohort_id,
         )
         mentor_name = assignment.mentor.get_full_name() or assignment.mentor.email
@@ -687,7 +725,7 @@ class CohortMentorUnassignView(RoleAccessRequiredMixin, View):
             cohort=cohort,
             description=f"Removed mentorship pairing of {mentee_name} under mentor {mentor_name} in {cohort.name}.",
         )
-        assignment.delete()
+        assignment.deactivate()
         messages.success(request, f"Removed mentorship pairing of {mentee_name} from {mentor_name}.")
         return redirect("cohort_manage", cohort_id=cohort_id)
 
@@ -725,6 +763,7 @@ class CohortTimelineView(RoleAccessRequiredMixin, DetailView):
         context.update(
             terms=terms,
             activities=activities,
+            has_active_term=any(term.is_active for term in terms),
             total_activities=total,
             completed_count=completed,
             in_progress_count=in_progress,
@@ -816,7 +855,7 @@ class CohortActivityUpdateView(RoleAccessRequiredMixin, DrawerFormMixin, UpdateV
         return super().dispatch(request, *args, **kwargs)
 
     def get_queryset(self):
-        return CohortActivity.objects.filter(cohort=self.cohort)
+        return CohortActivity.active.filter(cohort=self.cohort)
 
     def get_form_kwargs(self):
         kwargs = super().get_form_kwargs()
@@ -871,22 +910,23 @@ class CohortActivityDeleteView(RoleAccessRequiredMixin, DeleteView):
         return super().dispatch(request, *args, **kwargs)
 
     def get_queryset(self):
-        return CohortActivity.objects.filter(cohort=self.cohort)
+        return CohortActivity.active.filter(cohort=self.cohort)
 
+    @transaction.atomic
     def form_valid(self, form):
         title = self.object.title
         term_name = self.object.term.name
-        self.object.delete()
+        self.object.deactivate()
         log_change(
             actor=self.request.user,
-            action=ChangeHistory.Action.DELETE,
+            action=ChangeHistory.Action.DEACTIVATE,
             entity_type="Activity",
             entity_name=title,
             entity_id=self.object.pk,
             cohort=self.cohort,
             description=f"Removed planned activity '{title}' from {term_name}.",
         )
-        messages.success(self.request, f"Activity '{title}' deleted.")
+        messages.success(self.request, f"Activity '{title}' deactivated.")
         return redirect("cohort_timeline", cohort_id=self.cohort.pk)
 
 
@@ -979,7 +1019,7 @@ class RolePermissionMatrixView(AdminRequiredMixin, TemplateView):
     template_name = "core/admin/configuration/permissions_matrix.html"
 
     RESOURCE_DESCRIPTIONS = {
-        RolePermission.Resource.TERMS: "Create, view, update schedule, and delete terms within a cohort.",
+        RolePermission.Resource.TERMS: "Create, view, update schedule, and deactivate terms within a cohort.",
         RolePermission.Resource.RESOURCES: "View, upload and remove resources at assigned location, chapter, cohort and term levels. Members can read resources shared at their parent levels.",
         RolePermission.Resource.ACTIVITIES: "Schedule milestones, view timeline progress, update activity status, and remove activities.",
         RolePermission.Resource.MEMBERS: "Allocate members, change roles (Mentee, Mentor, Senior Member, Leader), transfer between cohorts, activate/deactivate.",
@@ -991,7 +1031,7 @@ class RolePermissionMatrixView(AdminRequiredMixin, TemplateView):
     def get_matrix_data(self):
         db_perms = {
             (p.role, p.resource): p
-            for p in RolePermission.objects.all()
+            for p in RolePermission.active.all()
         }
 
         roles_data = []
@@ -1039,22 +1079,24 @@ class RolePermissionMatrixView(AdminRequiredMixin, TemplateView):
         roles_data, custom_count = self.get_matrix_data()
         context.update(
             roles_matrix=roles_data,
+            page_sections=[{"anchor": f"role-{role['code']}", "label": role["label"]} for role in roles_data],
             custom_overrides_count=custom_count,
             total_rules_count=len(CohortMembership.ROLE_CHOICES) * len(RolePermission.Resource.choices),
             resource_choices=RolePermission.Resource.choices,
         )
         return context
 
+    @transaction.atomic
     def post(self, request, *args, **kwargs):
         if request.POST.get("action") == "reset_defaults":
-            deleted_count, _ = RolePermission.objects.all().delete()
+            deactivated_count, _ = RolePermission.active.all().deactivate()
             log_change(
                 actor=request.user,
                 action=ChangeHistory.Action.UPDATE,
                 entity_type="RolePermission",
                 entity_name="All Roles",
                 description="Reset all role-based permissions matrix to platform system defaults.",
-                details={"cleared_overrides": deleted_count},
+                details={"deactivated_overrides": deactivated_count},
             )
             messages.success(request, "All role permissions have been reset to platform system defaults.")
             return redirect("role_permissions_matrix")
@@ -1071,6 +1113,7 @@ class RolePermissionMatrixView(AdminRequiredMixin, TemplateView):
                     role=role_code,
                     resource=res_code,
                     defaults={
+                        "is_active": True,
                         "can_create": can_create,
                         "can_read": can_read,
                         "can_update": can_update,

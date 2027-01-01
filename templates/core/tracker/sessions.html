@@ -10,7 +10,7 @@
     </div>
     <div class="session-list">
     {% for record in sessions %}
-        <details class="tracker-record">
+        <details class="tracker-record" id="session-{{ record.pk }}">
             <summary>
                 <span class="session-person">
                     <strong>{{ record.mentee }}</strong>

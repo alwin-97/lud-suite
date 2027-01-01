@@ -24,7 +24,6 @@ class AdminAccessSmokeTests(PlatformTestCase):
             reverse("chapter_list"),
             reverse("chapter_create"),
             reverse("chapter_edit", args=[chapter.pk]),
-            reverse("cohort_list"),
             reverse("cohort_create"),
             reverse("cohort_edit", args=[cohort.pk]),
             reverse("platform_user_list"),

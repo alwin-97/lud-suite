@@ -5,6 +5,7 @@ from django.contrib.auth.models import AbstractUser
 from django.core.validators import MinValueValidator
 from django.db import models
 from django.utils import timezone
+from core.soft_delete import AccountManager, ActiveRecord, SoftDeleteModel
 from core.storage import PrivateResourceStorage, resource_upload_path
 
 
@@ -34,8 +35,14 @@ ACTIVE_MEMBERSHIP_FILTER = {
 }
 
 
-class CustomUser(AbstractUser):
+class CustomUser(AbstractUser, SoftDeleteModel):
     """A person who can access the platform after being provisioned by an admin."""
+
+    objects = AccountManager()
+
+    @property
+    def applications(self):
+        return Application.objects.filter(grants__user=self, grants__is_active=True)
 
     ADMIN = "admin"
     grade = models.CharField(max_length=60, blank=True)
@@ -93,7 +100,7 @@ class CustomUser(AbstractUser):
         return self.get_full_name() or self.email or self.username
 
 
-class Application(models.Model):
+class Application(SoftDeleteModel):
     slug = models.SlugField(unique=True)
     name = models.CharField(max_length=100)
     description = models.CharField(max_length=300)
@@ -103,7 +110,15 @@ class Application(models.Model):
     public = models.BooleanField(default=False, verbose_name="Available to every signed-in user")
     is_active = models.BooleanField(default=True)
     order = models.PositiveIntegerField(default=10)
-    users = models.ManyToManyField(CustomUser, related_name="applications", blank=True)
+
+    @property
+    def users(self):
+        return CustomUser.objects.filter(app_grants__application=self, app_grants__is_active=True)
+
+    def grant(self, user):
+        return ApplicationGrant.objects.update_or_create(
+            application=self, user=user, defaults={"is_active": True},
+        )[0]
 
     class Meta:
         ordering = ("order", "name")
@@ -117,12 +132,27 @@ class Application(models.Model):
         )
 
 
+class ApplicationGrant(SoftDeleteModel):
+    # Reuse the existing application/users join table and its unique key.
+    application = models.ForeignKey(Application, on_delete=models.CASCADE, related_name="grants")
+    user = models.ForeignKey(CustomUser, db_column="customuser_id", on_delete=models.CASCADE, related_name="app_grants")
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        db_table = "core_application_users"
+        unique_together = (("application", "user"),)
+        ordering = ("application__order", "application__name")
+
+    def __str__(self):
+        return str(self.application)
+
+
 class DreamsSettings(models.Model):
     duration_months = models.PositiveIntegerField(default=36, validators=[MinValueValidator(1)],
         verbose_name="Default cohort length in months")
 
 
-class Location(models.Model):
+class Location(SoftDeleteModel):
     name = models.CharField(max_length=150, unique=True)
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -135,7 +165,7 @@ class Location(models.Model):
         return self.name
 
 
-class Chapter(models.Model):
+class Chapter(SoftDeleteModel):
     name = models.CharField(max_length=150)
     location = models.ForeignKey(
         Location,
@@ -159,7 +189,7 @@ class Chapter(models.Model):
         return f"{self.name} — {self.location}"
 
 
-class Cohort(models.Model):
+class Cohort(SoftDeleteModel):
     name = models.CharField(max_length=150)
     description = models.TextField(blank=True, max_length=500)
     chapter = models.ForeignKey(
@@ -213,7 +243,7 @@ class Cohort(models.Model):
         ).distinct()
 
 
-class CohortMembership(models.Model):
+class CohortMembership(SoftDeleteModel):
     COMMUNITY_LEADER = "community_leader"
     SENIOR_MEMBER = "senior_member"
     MENTOR = "mentor"
@@ -253,7 +283,7 @@ class CohortMembership(models.Model):
         return f"{self.user} — {self.cohort} — {self.get_role_display()}"
 
 
-class ScopeMembership(models.Model):
+class ScopeMembership(SoftDeleteModel):
     """Direct membership of a location or chapter; never inherited."""
 
     user = models.ForeignKey(CustomUser, on_delete=models.CASCADE, related_name="scope_memberships")
@@ -298,7 +328,7 @@ class ScopeMembership(models.Model):
         return f"{self.user} — {self.scope} — {self.get_role_display()}"
 
 
-class ScopeResource(models.Model):
+class ScopeResource(SoftDeleteModel):
     IMAGE = "image"
     VIDEO = "video"
     FILE = "file"
@@ -339,7 +369,7 @@ class ScopeResource(models.Model):
         return self.title
 
 
-class MentorAssignment(models.Model):
+class MentorAssignment(SoftDeleteModel):
     """Pairing of a mentor to a mentee within a cohort."""
 
     cohort = models.ForeignKey(
@@ -384,7 +414,7 @@ class MentorAssignment(models.Model):
         return f"{self.mentor} -> {self.mentee} ({self.cohort.name})"
 
 
-class Term(models.Model):
+class Term(SoftDeleteModel):
     cohort = models.ForeignKey(
         Cohort,
         on_delete=models.CASCADE,
@@ -416,7 +446,7 @@ class Term(models.Model):
         return f"{self.name} — {self.cohort.name}"
 
 
-class TermResource(models.Model):
+class TermResource(ActiveRecord):
     DOCUMENT = "document"
     IMAGE = "image"
     LINK = "link"
@@ -562,7 +592,7 @@ class ChangeHistory(models.Model):
         return "System"
 
 
-class CohortActivity(models.Model):
+class CohortActivity(ActiveRecord):
     """Activity or milestone on a cohort's timeline planned within a term."""
 
     class Status(models.TextChoices):
@@ -625,7 +655,7 @@ class CohortActivity(models.Model):
         return badges.get(self.status, "status-badge")
 
 
-class RolePermission(models.Model):
+class RolePermission(ActiveRecord):
     """Configurable role-based access for CRUD operations across platform resources."""
 
     class Resource(models.TextChoices):
@@ -669,7 +699,7 @@ class RolePermission(models.Model):
         return f"{self.get_role_display()} — {self.get_resource_display()}: {', '.join(perms) or 'None'}"
 
 
-class UserActivityReport(models.Model):
+class UserActivityReport(ActiveRecord):
     """Activity report prepared by or for a cohort participant tracking engagement,
     deliverables, milestones, reflections, and hours spent."""
 
@@ -788,7 +818,7 @@ class UserActivityReport(models.Model):
         return Path(self.attachment.name).suffix.lower().lstrip(".")
 
 
-class TermTask(models.Model):
+class TermTask(SoftDeleteModel):
     """A task/assignment created under a cohort term accepting file, text, url, or image submissions."""
 
     term = models.ForeignKey(
@@ -852,7 +882,7 @@ class TermTask(models.Model):
         return ", ".join(types) or "None"
 
 
-class TaskSubmission(models.Model):
+class TaskSubmission(ActiveRecord):
     """A participant's submission for a TermTask, containing text, file, url, or image."""
 
     class Status(models.TextChoices):
@@ -919,6 +949,7 @@ class TaskSubmission(models.Model):
         constraints = [
             models.UniqueConstraint(
                 fields=("task", "user"),
+                condition=models.Q(is_active=True),
                 name="unique_user_task_submission",
             )
         ]
@@ -947,7 +978,7 @@ class TaskSubmission(models.Model):
         return bool(self.text_response or self.file_submission or self.image_submission or self.url_submission)
 
 
-class TermQuestion(models.Model):
+class TermQuestion(SoftDeleteModel):
     """A question / inquiry / assessment prompt created under a cohort term."""
 
     term = models.ForeignKey(
@@ -1012,7 +1043,7 @@ class TermQuestion(models.Model):
         return ", ".join(types) or "None"
 
 
-class QuestionResponse(models.Model):
+class QuestionResponse(ActiveRecord):
     """A participant's answer to a TermQuestion, supporting text, file, url, or image."""
 
     class Status(models.TextChoices):
@@ -1070,6 +1101,7 @@ class QuestionResponse(models.Model):
         constraints = [
             models.UniqueConstraint(
                 fields=("question", "user"),
+                condition=models.Q(is_active=True),
                 name="unique_user_question_response",
             )
         ]
@@ -1130,7 +1162,7 @@ def log_change(
 
 
 
-class DefaultTerm(models.Model):
+class DefaultTerm(SoftDeleteModel):
     name = models.CharField(max_length=150, unique=True)
     sequence = models.PositiveSmallIntegerField(default=1, unique=True, validators=[MinValueValidator(1)])
     description = models.TextField(blank=True)
@@ -1148,7 +1180,7 @@ class DefaultTerm(models.Model):
         return self.name
 
 
-class MeasureFields(models.Model):
+class MeasureFields(SoftDeleteModel):
     name = models.CharField(max_length=150)
     guidance = models.TextField(help_text="Enter one observation per line.")
     sequence = models.PositiveIntegerField(default=1)
@@ -1189,7 +1221,7 @@ class DefaultMeasure(MeasureFields):
         ]
 
 
-class MenteeEvaluation(models.Model):
+class MenteeEvaluation(ActiveRecord):
     MOODS = (
         ("Negative", ("Sad", "Anxious", "Irritated", "Frustrated")),
         ("Low energy", ("Indifferent", "Flat", "Okay")),
@@ -1224,3 +1256,22 @@ class MenteeEvaluation(models.Model):
     @property
     def average(self):
         return sum(row["score"] for row in self.ratings) / len(self.ratings)
+
+
+class MenteeObservation(ActiveRecord):
+    """An unscored note about a mentee from anyone supporting them in the cohort."""
+
+    term = models.ForeignKey(Term, on_delete=models.PROTECT, related_name="observations")
+    mentee = models.ForeignKey(CustomUser, on_delete=models.PROTECT, related_name="observations")
+    author = models.ForeignKey(CustomUser, on_delete=models.PROTECT, related_name="observations_written")
+    # The author's role when writing; later role changes must not relabel the note.
+    author_role = models.CharField(max_length=60)
+    date = models.DateField(default=timezone.localdate)
+    note = models.TextField("Observation", max_length=2000)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-date", "-pk")
+
+    def __str__(self):
+        return f"{self.mentee} — {self.date} — {self.author}"

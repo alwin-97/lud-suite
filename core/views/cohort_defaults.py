@@ -66,9 +66,9 @@ def remove(request, term_id, measure_id=None):
     term = get_object_or_404(DefaultTerm, pk=term_id)
     obj = get_object_or_404(term.measures, pk=measure_id) if measure_id else term
     label = "parameter" if measure_id else "term"
-    message = f"Removed default {label} “{obj.name}”."
-    log_change(request.user, "delete", "DREAMS settings", obj.name, message, entity_id=obj.pk)
-    obj.delete()
+    message = f"Deactivated default {label} “{obj.name}”."
+    log_change(request.user, "deactivate", "DREAMS settings", obj.name, message, entity_id=obj.pk)
+    obj.deactivate()
     messages.success(request, message)
     if measure_id:
         return redirect(reverse("dreams_settings", query={"term": term.pk}))

@@ -8,7 +8,7 @@ from django.utils.html import format_html, format_html_join
 
 from core.forms.base import StyledModelForm
 from core.forms.renderers import ProjectFormRenderer
-from core.models import EvaluationMeasure, MenteeEvaluation, Term
+from core.models import EvaluationMeasure, MenteeEvaluation, MenteeObservation, Term
 
 SCALE = ("Strongly disagree", "Disagree", "Neutral", "Agree", "Strongly agree")
 TEMPLATES = json.loads((Path(__file__).parents[1] / "data/dreams.json").read_text(encoding="utf-8"))
@@ -110,6 +110,33 @@ class RatingScale(forms.RadioSelect):
         return context
 
 
+def mentee_label(user):
+    return " · ".join(filter(None, [
+        str(user), user.email if str(user) != user.email else "", user.grade, user.school,
+    ]))
+
+
+class ObservationForm(StyledModelForm):
+    field_wrapper_classes = {"note": "form-field--full"}
+
+    class Meta:
+        model = MenteeObservation
+        fields = ("mentee", "term", "date", "note")
+        widgets = {
+            "date": forms.DateInput(attrs={"type": "date"}),
+            "note": forms.Textarea(attrs={"rows": 5, "placeholder": "What did you notice?"}),
+        }
+
+    def __init__(self, *args, author, author_role, mentees, terms, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.instance.author = author
+        self.instance.author_role = author_role
+        self.fields["mentee"].queryset = mentees
+        self.fields["mentee"].label_from_instance = mentee_label
+        self.fields["term"].queryset = terms
+        self.fields["term"].label_from_instance = lambda term: term.name
+
+
 class EvaluationForm(StyledModelForm):
     rubric = forms.CharField(widget=forms.HiddenInput)
     field_wrapper_classes = {"remarks": "form-field--full", "action_plan": "form-field--full"}
@@ -130,9 +157,7 @@ class EvaluationForm(StyledModelForm):
         self.instance.term = term
         self.measures = measures
         self.fields["mentee"].queryset = mentees
-        self.fields["mentee"].label_from_instance = lambda u: " · ".join(filter(None, [
-            str(u), u.email if str(u) != u.email else "", u.grade, u.school,
-        ]))
+        self.fields["mentee"].label_from_instance = mentee_label
         self.fields["activity"].queryset = term.activities.all()
         self.fields["activity"].empty_label = "No linked activity"
         self.fields["topic"].required = False

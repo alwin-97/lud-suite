@@ -17,6 +17,9 @@
         input.placeholder = placeholder;
         input.autocomplete = 'off';
         input.required = select.required;
+        ['aria-invalid', 'aria-describedby'].forEach(function (attribute) {
+            if (select.hasAttribute(attribute)) input.setAttribute(attribute, select.getAttribute(attribute));
+        });
         input.setAttribute('role', 'combobox');
         input.setAttribute('aria-expanded', 'false');
         input.setAttribute('aria-controls', listId);

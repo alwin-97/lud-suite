@@ -97,8 +97,7 @@ def resource_remove(request, resource_id):
     scope = resource.scope
     if not access.allows(scope, "delete"):
         raise PermissionDenied("You do not have permission to remove this resource.")
-    resource.is_active = False
-    resource.save(update_fields=["is_active"])
+    resource.deactivate()
     log_change(request.user, ChangeHistory.Action.REMOVE, "Resource", resource.title,
                f"Removed resource '{resource.title}' from {scope_label(scope)}.", entity_id=resource.pk,
                cohort=scope if isinstance(scope, Cohort) else None,

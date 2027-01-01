@@ -11,6 +11,9 @@ def admin_sidebar(context, items=None):
     match = getattr(request, "resolver_match", None)
     current = match.url_name if match else None
     user = context.get("user")
+    if current in {"tracker", "tracker_import", "measure_create", "measure_edit", "measure_import",
+                   "evaluation_create", "term_settings", "term_copy_defaults"}:
+        current = "cohort_manage"
     admin = user.is_dreams_admin
     if items is None:
         items = ADMIN_NAV if admin else member_nav(user)

@@ -14,10 +14,18 @@
 {% if cohort_groups %}
 <section class="stat-grid workspace-stats" aria-label="Learning overview">
     {% include "components/stat_card.html" with icon="users-alt" label="Active cohorts" value=cohort_groups|length href="#cohorts" only %}
-    {% include "components/stat_card.html" with icon="book-alt" label="Active terms" value=term_count only %}
-    {% include "components/stat_card.html" with icon="tasks" label="Tasks" value=task_count only %}
-    {% include "components/stat_card.html" with icon="questions" label="Questions" value=question_count only %}
+    {% include "components/stat_card.html" with icon="book-alt" label="Active terms" value=term_count href="?view=terms" drawer=True only %}
+    {% include "components/stat_card.html" with icon="tasks" label="Tasks" value=task_count href="?view=tasks" drawer=True only %}
+    {% include "components/stat_card.html" with icon="questions" label="Questions" value=question_count href="?view=questions" drawer=True only %}
 </section>
+
+{% if pending_tasks or pending_questions %}
+<nav class="u-row-center u-wrap u-gap-0-75 u-mt-1" aria-label="Outstanding work">
+    <strong>To do</strong>
+    {% if pending_tasks %}<a class="text-link" href="?view=tasks&amp;pending=1" data-form-drawer>{{ pending_tasks }} task{{ pending_tasks|pluralize }}</a>{% endif %}
+    {% if pending_questions %}<a class="text-link" href="?view=questions&amp;pending=1" data-form-drawer>{{ pending_questions }} question{{ pending_questions|pluralize }}</a>{% endif %}
+</nav>
+{% endif %}
 
 <section id="cohorts" class="section-block">
     {% include "components/section_heading.html" with eyebrow="Learning" title="My cohorts" only %}
@@ -31,11 +39,21 @@
                         <small class="muted">{{ cohort.chapter.location.name }} · {{ cohort.chapter.name }}</small>
                     </div>
                     <div class="role-list">
-                        <a class="button button--secondary button--sm" href="{% url 'tracker' cohort.pk %}">Mentee tracker</a>
-                        <a class="button button--secondary button--sm" href="{% url 'tracker' cohort.pk %}{% if group.is_mentee %}?mentee={{ user.pk }}{% endif %}#feedback">{% if group.is_mentee %}My scores &amp; feedback{% else %}Scores &amp; feedback{% endif %}</a>
                         {% for role in group.roles %}<span class="role-chip">{{ role }}</span>{% endfor %}
                     </div>
                 </header>
+                <nav class="workspace-cohort-actions" aria-label="{{ cohort.name }} actions">
+                    {% if group.can_manage %}
+                        <a class="button button--primary button--sm" href="{% url 'cohort_manage' cohort.pk %}">Manage cohort</a>
+                    {% endif %}
+                    <a class="button button--secondary button--sm" href="{% url 'tracker' cohort.pk %}">{% if group.is_mentee %}My scores &amp; feedback{% else %}Mentee tracker{% endif %}</a>
+                    {% if group.can_view_timeline %}
+                        <a class="button button--secondary button--sm" href="{% url 'cohort_timeline' cohort.pk %}">Activity timeline</a>
+                    {% endif %}
+                    {% if group.can_view_resources %}
+                        <a class="button button--secondary button--sm" href="{% url 'scope_resources' 'cohort' cohort.pk %}" data-resource-drawer>Resources</a>
+                    {% endif %}
+                </nav>
                 {% if cohort.terms.all %}
                     {% include "core/workspace/terms.html" with cohort=cohort only %}
                 {% else %}
@@ -45,6 +63,14 @@
             {% endwith %}
         {% endfor %}
     </div>
+</section>
+{% endif %}
+
+{% if not cohort_groups and not scope_memberships %}
+<section class="detail-panel">
+    <h3>No active memberships</h3>
+    <p>Ask your DREAMS administrator to assign you to a cohort, chapter or location.</p>
+    <a class="text-link" href="{% url 'launcher' %}">Return to the application launcher</a>
 </section>
 {% endif %}
 

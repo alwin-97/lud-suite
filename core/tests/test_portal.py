@@ -31,9 +31,9 @@ class LauncherTests(PlatformTestCase):
         self.assertNotContains(home, "sidebarToggle")
         self.assertNotContains(home, reverse("central_users"))
         self.assertEqual(self.client.get(reverse("workspace_home")).status_code, 403)
-        self.app.users.add(self.account)
+        grant = self.app.grant(self.account)
         self.assertRedirects(self.client.get(reverse("dreams")), reverse("workspace_home"))
-        self.app.users.remove(self.account)
+        grant.delete()
         self.assertEqual(self.client.get(reverse("workspace_home")).status_code, 403)
 
     def test_dreams_admin_provisions_only_dreams(self):
@@ -68,9 +68,13 @@ class LauncherTests(PlatformTestCase):
         data = {"email": member.email, "username": member.username, "is_active": "on"}
         self.assertRedirects(self.client.post(url, data), reverse("central_users"))
         self.assertFalse(self.app.users.filter(pk=member.pk).exists())
+        grant = member.app_grants.get(application=self.app)
+        self.assertFalse(grant.is_active)
         self.assertTrue(member.cohort_memberships.get().is_active)
         self.assertRedirects(self.client.post(url, {**data, "applications": [self.app.pk]}), reverse("central_users"))
         self.assertTrue(self.app.users.filter(pk=member.pk).exists())
+        grant.refresh_from_db()
+        self.assertTrue(grant.is_active)
 
     def test_disabled_application_blocks_admin_and_direct_requests(self):
         self.client.force_login(self.admin)

@@ -26,7 +26,7 @@ class PlatformTestCase(TestCase):
 
     def create_dreams_user(self, **kwargs):
         user = CustomUser.objects.create_user(**kwargs)
-        user.applications.add(Application.objects.get(slug="dreams"))
+        Application.objects.get(slug="dreams").grant(user)
         return user
 
     def create_cohort(self, *, start_date=date(2026, 6, 1), name="Cohort 2026"):

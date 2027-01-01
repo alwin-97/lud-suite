@@ -9,6 +9,23 @@ from dataclasses import dataclass, field
 from django.urls import reverse
 
 
+def can_manage_cohort(user, cohort):
+    from core.permissions import has_role_permission
+
+    return user.is_dreams_admin or (
+        has_role_permission(user, "cohorts", "read", cohort)
+        and (has_role_permission(user, "terms", "update", cohort)
+             or has_role_permission(user, "members", "update", cohort))
+    )
+
+
+def cohort_home(user, cohort):
+    """Choose the same return destination on every cohort subpage."""
+    if can_manage_cohort(user, cohort):
+        return reverse("cohort_manage", args=[cohort.pk])
+    return reverse("workspace_home", fragment=f"cohort-{cohort.pk}")
+
+
 @dataclass(frozen=True)
 class NavItem:
     label: str

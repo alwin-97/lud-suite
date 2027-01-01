@@ -15,6 +15,21 @@ The platform provides a shared login and application launcher. Features include
 - Django's built-in administration site for managing administrator accounts and
   Google OAuth configuration.
 
+## Record retention
+
+DREAMS and platform records use `is_active` for deactivation. Deactivating a parent
+pauses access through that parent and preserves the status of each child.
+Restoring the parent therefore keeps individually disabled records inactive.
+Use the status control or edit form to reactivate a record. Django admin also
+shows inactive reports, term resources, activities and submissions.
+
+For application code, use `deactivate()` on a record or queryset. The ORM
+`delete()` methods on these business models also deactivate. Audit history and
+global settings reject deletion. For models based on `ActiveRecord`, use
+`.active` for live data and `.objects` for all records. Joined counts need
+explicit status filters. Application grants use `app.grant(user)` and
+`user.app_grants.filter(application=app).deactivate()` to retain the mapping.
+
 ## Local setup
 
 Shared resources uploaded at location, chapter and cohort levels are

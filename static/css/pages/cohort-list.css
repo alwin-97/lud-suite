@@ -1,0 +1,141 @@
+.table-card:has(#cohorts-table) { container-type: inline-size; }
+#cohorts-table :is(th, td) { padding-inline: .55rem; }
+#cohorts-table tbody td { padding-block: .55rem; }
+#cohorts-table :is(.cohort-info, [data-label="Chapter"]) { overflow-wrap: anywhere; }
+#cohorts-table [data-label="Duration"] { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cohort-info { width: 22%; }
+.cohort-name { color: var(--ink); font-weight: 600; }
+.cohort-name:hover { text-decoration: underline; }
+.cohort-info .cell-note {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 20cqi;
+}
+.cohort-status { white-space: nowrap; }
+.cohort-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2.15rem;
+    min-height: 2.15rem;
+    padding-inline: .45rem;
+    background: var(--surface-low);
+    border-radius: var(--radius-full);
+    font-variant-numeric: tabular-nums;
+}
+.cohort-count span { display: none; }
+.cohort-tools {
+    display: flex;
+    align-items: center;
+    gap: .15rem;
+    white-space: nowrap;
+}
+.cohort-tools :is(.button, .text-link, .text-button) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: .4rem .5rem;
+    min-height: 2.25rem;
+    font-size: .82rem;
+    border-radius: var(--radius-full);
+}
+.cohort-tools .button { padding-inline: .8rem; }
+.cohort-tools .text-button { color: var(--muted); min-width: 2.25rem; letter-spacing: .08em; }
+.cohort-tools :is(.text-link, .text-button):hover, .cohort-count:hover {
+    background: var(--green-faint);
+    color: var(--green);
+    text-decoration: none;
+}
+.cohort-options form { border-top: 1px solid var(--line); margin-top: .25rem; padding-top: .25rem; }
+.cohort-options {
+    width: min(14rem, 94vw);
+    max-height: 90dvh;
+    padding: .35rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-medium);
+    background: var(--surface);
+    box-shadow: var(--elevation-2);
+}
+/* Keep the native centered popover in browsers without anchor positioning. */
+@supports (position-area: bottom span-left) {
+    .cohort-options {
+        inset: auto;
+        margin: .25rem 0;
+        position-area: bottom span-left;
+        position-try-fallbacks: flip-block;
+        justify-self: end;
+    }
+}
+.cohort-options :is(a, button) {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    gap: .7rem;
+    padding: .75rem;
+    font-size: .88rem;
+    border-radius: .6rem;
+}
+.cohort-options a { color: var(--ink); }
+.cohort-options :is(a, button):hover { background: var(--row-hover); }
+
+@container (55rem < width <= 60rem) {
+    .cohort-info { width: 18%; }
+    .cohort-info .cell-note { max-width: 16cqi; }
+}
+
+@container (max-width: 55rem) {
+    #cohorts-table, #cohorts-table tbody { display: block; }
+    #cohorts-table thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+    #cohorts-table tr[data-filter-status] {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto auto;
+        grid-template-areas:
+            "name name name status"
+            "chapter duration members terms"
+            "actions actions actions actions";
+        align-items: center;
+        gap: .65rem 1rem;
+        padding: .85rem 1rem;
+        border-bottom: 1px solid var(--line);
+    }
+    #cohorts-table tr[data-filter-status] td { width: auto; padding: 0; border: none; }
+    .cohort-info { grid-area: name; }
+    .cohort-info .cell-note { max-width: 100%; }
+    .cohort-name { font-size: .95rem; }
+    .cohort-status { grid-area: status; align-self: start; text-align: right; }
+    #cohorts-table [data-label="Chapter"] { grid-area: chapter; }
+    #cohorts-table [data-label="Duration"] { grid-area: duration; }
+    #cohorts-table [data-label="Members"] { grid-area: members; }
+    #cohorts-table [data-label="Terms"] { grid-area: terms; }
+    .cohort-count { gap: .25rem; padding-inline: .75rem; min-height: 2.4rem; }
+    .cohort-count span { display: inline; font-weight: 500; }
+    .cohort-actions { grid-area: actions; }
+    .cohort-tools { gap: .45rem; }
+    .cohort-tools :is(.button, .text-link, .text-button) { min-height: 2.65rem; }
+    .cohort-tools .text-button { margin-left: auto; min-width: 2.65rem; }
+}
+@container (max-width: 36rem) {
+    #cohorts-table tr[data-filter-status] {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        grid-template-areas:
+            "name status"
+            "chapter duration"
+            "members terms"
+            "actions actions";
+        gap: .55rem;
+        padding: .8rem;
+    }
+    .cohort-tools { gap: .12rem; justify-content: space-between; }
+    .cohort-tools .text-button { margin-left: 0; }
+    .cohort-count { width: 100%; }
+}
+@container (max-width: 21rem) {
+    #cohorts-table_wrapper .dt-length { gap: .15rem; }
+    #cohorts-table_wrapper .record-sort { width: min(8.75rem, 45cqi); padding-inline: .45rem; }
+    #cohorts-table_wrapper .dt-search input { width: 100%; }
+    #cohorts-table tr[data-filter-status] { padding-inline: .55rem; }
+    .cohort-tools :is(.button, .text-link, .text-button) { padding-inline: .25rem; font-size: .78rem; }
+    .cohort-tools .text-button { min-width: 2.15rem; }
+    .cohort-tools .button { padding-inline: .55rem; }
+}

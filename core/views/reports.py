@@ -1,6 +1,7 @@
 from decimal import Decimal
 
 from django.contrib import messages
+from django.db import transaction
 from django.core.exceptions import PermissionDenied
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
@@ -29,7 +30,7 @@ class UserActivityReportDetailView(DetailView):
     context_object_name = "target_user"
 
     def dispatch(self, request, *args, **kwargs):
-        self.target_user = get_object_or_404(CustomUser, applications__slug="dreams", pk=kwargs["user_id"])
+        self.target_user = get_object_or_404(CustomUser.objects.dreams_users(), pk=kwargs["user_id"])
         self.memberships = list(report_memberships(request.user, self.target_user).select_related(
             "cohort__chapter__location"
         ))
@@ -87,6 +88,7 @@ class UserActivityReportDetailView(DetailView):
             reports=reports, total_reports=len(reports), completed_reports=completed,
             completion_rate=round(completed / len(reports) * 100) if reports else 0,
             total_hours=sum((r.hours_spent for r in reports), Decimal("0.0")),
+            report_cohort=cohorts.get(cohort),
             selected_cohort=cohort, selected_role=role, selected_term=term, selected_status=status,
             can_create=any((m.cohort_id, m.role) in create for m in memberships),
         )
@@ -101,7 +103,7 @@ class UserActivityReportCreateView(DrawerFormMixin, CreateView):
     template_name = "core/admin/form.html"
 
     def dispatch(self, request, *args, **kwargs):
-        self.target_user = get_object_or_404(CustomUser, applications__slug="dreams", pk=kwargs["user_id"])
+        self.target_user = get_object_or_404(CustomUser.objects.dreams_users(), pk=kwargs["user_id"])
         self.memberships = list(report_memberships(request.user, self.target_user, "create"))
         if not self.memberships:
             raise PermissionDenied("You do not have permission to prepare an activity report for this user.")
@@ -125,7 +127,7 @@ class UserActivityReportCreateView(DrawerFormMixin, CreateView):
             initial["role"] = role
         activity_id = self.request.GET.get("activity", "")
         if activity_id.isdecimal():
-            act = get_object_or_404(CohortActivity, audience_filter(self.memberships), pk=activity_id)
+            act = get_object_or_404(CohortActivity, audience_filter(self.memberships), pk=activity_id, term__is_active=True)
             initial.update(activity=act.pk, title=f"Activity Report: {act.title}",
                            term=act.term_id, cohort=act.cohort_id)
         return initial
@@ -182,14 +184,14 @@ class UserActivityReportUpdateView(DrawerFormMixin, UpdateView):
     template_name = "core/admin/form.html"
 
     def dispatch(self, request, *args, **kwargs):
-        self.target_user = get_object_or_404(CustomUser, applications__slug="dreams", pk=kwargs["user_id"])
+        self.target_user = get_object_or_404(CustomUser.objects.dreams_users(), pk=kwargs["user_id"])
         self.report = get_object_or_404(UserActivityReport, pk=kwargs["report_id"], user=self.target_user)
         if not can_manage_user_activity_report(request.user, self.target_user, action="update", cohort=self.report.cohort, role=self.report.role):
             raise PermissionDenied("You do not have permission to edit this activity report.")
         return super().dispatch(request, *args, **kwargs)
 
     def get_queryset(self):
-        return UserActivityReport.objects.filter(user=self.target_user)
+        return UserActivityReport.active.filter(user=self.target_user)
 
     def get_form_kwargs(self):
         kwargs = super().get_form_kwargs()
@@ -237,35 +239,37 @@ class UserActivityReportUpdateView(DrawerFormMixin, UpdateView):
 
 
 class UserActivityReportDeleteView(DeleteView):
-    """Delete an activity report."""
+    """Deactivate an activity report."""
 
     model = UserActivityReport
     pk_url_kwarg = "report_id"
     http_method_names = ["post"]
 
     def dispatch(self, request, *args, **kwargs):
-        self.target_user = get_object_or_404(CustomUser, applications__slug="dreams", pk=kwargs["user_id"])
+        self.target_user = get_object_or_404(CustomUser.objects.dreams_users(), pk=kwargs["user_id"])
         self.report = get_object_or_404(UserActivityReport, pk=kwargs["report_id"], user=self.target_user)
         if not can_manage_user_activity_report(request.user, self.target_user, action="delete", cohort=self.report.cohort, role=self.report.role):
-            raise PermissionDenied("You do not have permission to delete this activity report.")
+            raise PermissionDenied("You do not have permission to deactivate this activity report.")
         return super().dispatch(request, *args, **kwargs)
 
     def get_queryset(self):
-        return UserActivityReport.objects.filter(user=self.target_user)
+        return UserActivityReport.active.filter(user=self.target_user)
 
+    @transaction.atomic
     def form_valid(self, form):
         title = self.object.title
         cohort = self.object.cohort
-        self.object.delete()
+        self.object.deactivate()
         log_change(
             actor=self.request.user,
-            action=ChangeHistory.Action.DELETE,
+            action=ChangeHistory.Action.DEACTIVATE,
             entity_type="Report",
             entity_name=title,
+            entity_id=self.object.pk,
             cohort=cohort,
-            description=f"Deleted activity report '{title}' for {self.target_user}.",
+            description=f"Deactivated activity report '{title}' for {self.target_user}.",
         )
-        messages.success(self.request, f"Activity report '{title}' deleted.")
+        messages.success(self.request, f"Activity report '{title}' deactivated.")
         if self.request.user.pk == self.target_user.pk and not self.request.user.is_dreams_admin:
             return redirect("workspace_home")
         return redirect("user_activity_report", user_id=self.target_user.pk)
@@ -280,7 +284,7 @@ class UserActivityReportReviewView(DrawerFormMixin, UpdateView):
     template_name = "core/admin/form.html"
 
     def dispatch(self, request, *args, **kwargs):
-        self.target_user = get_object_or_404(CustomUser, applications__slug="dreams", pk=kwargs["user_id"])
+        self.target_user = get_object_or_404(CustomUser.objects.dreams_users(), pk=kwargs["user_id"])
         self.report = get_object_or_404(UserActivityReport, pk=kwargs["report_id"], user=self.target_user)
         if request.user.pk == self.target_user.pk and not request.user.is_dreams_admin:
             raise PermissionDenied("You cannot review your own activity report.")
@@ -289,7 +293,7 @@ class UserActivityReportReviewView(DrawerFormMixin, UpdateView):
         return super().dispatch(request, *args, **kwargs)
 
     def get_queryset(self):
-        return UserActivityReport.objects.filter(user=self.target_user)
+        return UserActivityReport.active.filter(user=self.target_user)
 
     def get_form_kwargs(self):
         kwargs = super().get_form_kwargs()

@@ -150,7 +150,7 @@ class TermAndResourceTests(PlatformTestCase):
         self.assertRedirects(post_response, detail_url)
         self.assertTrue(term.resources.filter(title="Reference Guide").exists())
 
-    def test_term_delete_removes_term_and_resources(self):
+    def test_term_delete_retains_term_and_resources(self):
         term = Term.objects.create(cohort=self.cohort, name="Term to Delete", sequence=3)
         TermResource.objects.create(
             term=term,
@@ -163,8 +163,9 @@ class TermAndResourceTests(PlatformTestCase):
             reverse("cohort_term_delete", args=[self.cohort.pk, term.pk])
         )
         self.assertRedirects(response, reverse("cohort_manage", args=[self.cohort.pk]))
-        self.assertFalse(Term.objects.filter(pk=term.pk).exists())
-        self.assertFalse(TermResource.objects.filter(title="Link to Delete").exists())
+        term.refresh_from_db()
+        self.assertFalse(term.is_active)
+        self.assertEqual(term.resources.get().title, "Link to Delete")
 
     def test_delete_individual_resource(self):
         term = Term.objects.create(cohort=self.cohort, name="Term 1", sequence=1)
@@ -184,7 +185,10 @@ class TermAndResourceTests(PlatformTestCase):
         self.assertRedirects(
             response, reverse("cohort_term_detail", args=[self.cohort.pk, term.pk])
         )
-        self.assertFalse(TermResource.objects.filter(pk=res.pk).exists())
+        res.refresh_from_db()
+        self.assertFalse(res.is_active)
+        self.assertEqual(res.url, "https://example.com/remove")
+        self.assertFalse(term.resources.exists())
 
     def test_workspace_displays_cohort_terms_to_authorized_user(self):
         user = self.create_dreams_user(
@@ -398,7 +402,12 @@ class RolePermissionMatrixAndRBACTests(PlatformTestCase):
         # 2. Reset to system defaults
         reset_res = self.client.post(url, {"action": "reset_defaults"})
         self.assertRedirects(reset_res, url)
-        self.assertEqual(RolePermission.objects.count(), 0)
+        mentee_act_perm.refresh_from_db()
+        self.assertFalse(mentee_act_perm.is_active)
+        self.assertFalse(RolePermission.active.exists())
+        self.assertRedirects(self.client.post(url, post_data), url)
+        mentee_act_perm.refresh_from_db()
+        self.assertTrue(mentee_act_perm.is_active)
 
     def test_default_permissions_enforce_crud_boundaries(self):
         term = Term.objects.create(cohort=self.cohort, name="Term 1", sequence=1)
@@ -1204,9 +1213,11 @@ class MentorAndSeniorMentorScopeTests(PlatformTestCase):
         )
         del_res = self.client.post(unassign_url)
         self.assertRedirects(del_res, reverse("cohort_manage", args=[self.cohort.pk]))
-        self.assertFalse(
-            MentorAssignment.objects.filter(pk=assignment.pk).exists()
-        )
+        assignment.refresh_from_db()
+        self.assertFalse(assignment.is_active)
+        self.assertRedirects(self.client.post(alloc_url, post_data), reverse("cohort_manage", args=[self.cohort.pk]))
+        assignment.refresh_from_db()
+        self.assertTrue(assignment.is_active)
 
     def test_workspace_view_for_mentor_and_senior_mentor(self):
         # Mentor A visits workspace -> sees "My Mentees" with Mentee A

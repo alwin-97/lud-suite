@@ -45,9 +45,11 @@
                 </div>
                 <div class="default-actions">
                     <a class="button button--secondary button--sm" href="{% url 'default_term_edit' term.pk %}" data-form-drawer><i class="fi fi-rr-pencil" aria-hidden="true"></i> Edit term &amp; topics</a>
-                    <form method="post" action="{% url 'default_term_remove' term.pk %}" data-confirm="Remove {{ term.name }} and its topics and parameters from the defaults? Existing cohorts will keep their copies.">
-                        {% csrf_token %}<button class="icon-button remove-default" type="submit" aria-label="Remove term {{ term.name }}" title="Remove term"><i class="fi fi-rr-trash" aria-hidden="true"></i></button>
+                    {% if term.is_active %}
+                    <form method="post" action="{% url 'default_term_remove' term.pk %}" data-confirm="Deactivate {{ term.name }} for new cohorts? Topics and parameters will be retained.">
+                        {% csrf_token %}<button class="icon-button remove-default" type="submit" aria-label="Deactivate term {{ term.name }}" title="Deactivate term"><i class="fi fi-rr-pause" aria-hidden="true"></i></button>
                     </form>
+                    {% endif %}
                 </div>
             </header>
             {% if term.description %}<p class="default-description">{{ term.description|linebreaksbr }}</p>{% endif %}
@@ -78,9 +80,11 @@
                     </details>
                     <div class="default-actions">
                         <a href="{% url 'default_measure_edit' term.pk m.pk %}" class="icon-button" data-form-drawer aria-label="Edit {{ m.name }}" title="Edit parameter"><i class="fi fi-rr-pencil" aria-hidden="true"></i></a>
-                        <form method="post" action="{% url 'default_measure_remove' term.pk m.pk %}" data-confirm="Remove {{ m.name }} from the defaults for {{ term.name }}?">
-                            {% csrf_token %}<button class="icon-button remove-default" type="submit" aria-label="Remove {{ m.name }}" title="Remove parameter"><i class="fi fi-rr-trash" aria-hidden="true"></i></button>
+                        {% if m.is_active %}
+                        <form method="post" action="{% url 'default_measure_remove' term.pk m.pk %}" data-confirm="Deactivate {{ m.name }} for new cohorts?">
+                            {% csrf_token %}<button class="icon-button remove-default" type="submit" aria-label="Deactivate {{ m.name }}" title="Deactivate parameter"><i class="fi fi-rr-pause" aria-hidden="true"></i></button>
                         </form>
+                        {% endif %}
                     </div>
                 </div>
                 {% empty %}<p>Add a parameter to define what mentors rate on the 1–5 scale.</p>{% endfor %}

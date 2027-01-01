@@ -16,6 +16,26 @@
     var opener;
     var saving = false;
     var resourcesChanged = false;
+    var discard = document.getElementById('discard-changes');
+    var edited = false;
+
+    function trackEdit(event) {
+        var form = event.target.form;
+        if (form && form.method === 'post' && event.target.name) edited = true;
+    }
+    content.addEventListener('input', trackEdit);
+    content.addEventListener('change', trackEdit);
+
+    async function canLeave() {
+        if (!edited) return true;
+        if (discard.open) return false;
+        discard.returnValue = 'cancel';
+        discard.showModal();
+        await new Promise(function (resolve) {
+            discard.addEventListener('close', resolve, {once: true});
+        });
+        return discard.returnValue === 'discard';
+    }
 
     function minimizeHeader(minimized, persist) {
         drawer.classList.toggle('form-drawer--minimized', minimized);
@@ -50,6 +70,7 @@
     }
 
     function initializeContent() {
+        edited = !!content.querySelector('.field-error, .errorlist, [aria-invalid="true"]');
         drawer.setAttribute('aria-labelledby', 'form-drawer-title');
         body.scrollTop = 0;
         content.dispatchEvent(new CustomEvent('drawer:rendered', {bubbles: true}));
@@ -65,7 +86,7 @@
         }
         var field = content.querySelector('[aria-invalid="true"]:not([hidden])') ||
             content.querySelector('input:not([type="hidden"], [hidden], :disabled), select:not([hidden], :disabled), textarea:not(:disabled)');
-        if (!field || field.matches('[role=combobox]')) field = headingTitle;
+        if (!field || (field.matches('[role=combobox]') && !field.hasAttribute('aria-invalid'))) field = headingTitle;
         field.focus({preventScroll: true});
     }
 
@@ -123,8 +144,9 @@
         }
     }
 
-    function dismiss() {
-        if (saving) return;
+    async function dismiss() {
+        if (saving || !(await canLeave())) return;
+        edited = false;
         if (controller) controller.abort();
         controller = null;
         loader.hidden = true;
@@ -179,8 +201,9 @@
         if (!(link.hasAttribute('data-form-drawer') || (isResourceURL(url) && (link.hasAttribute('data-resource-drawer') || (inside && resourcePage))))) return;
         event.preventDefault();
         if (saving) return;
+        if (drawer.open && !(await canLeave())) return;
         if (!drawer.open) {
-            opener = link;
+            opener = link.closest('[popover]')?.parentElement.querySelector('[popovertarget]') || link;
             resourcesChanged = false;
             drawer.showModal();
         }
@@ -194,6 +217,7 @@
         event.stopPropagation();
         if (saving) return;
         if (form.method.toLowerCase() === 'get') {
+            if (!(await canLeave())) return;
             var url = new URL(form.action);
             url.search = new URLSearchParams(new FormData(form)).toString();
             await load(url);
@@ -217,12 +241,14 @@
                     return;
                 }
                 if (!result.saved) throw new Error('Save failed');
+                edited = false;
                 if (result.resource_url) {
                     resourcesChanged = true;
                     await load(new URL(result.resource_url, window.location.origin));
                 } else window.location.reload();
             } else {
                 render(await response.text());
+                edited = true;
                 var invalid = content.querySelector('[aria-invalid="true"], .errorlist');
                 if (invalid) invalid.scrollIntoView({block: 'center'});
             }

@@ -6,7 +6,7 @@ from django.db.models import Q
 
 from core.models import (
     ACTIVE_COHORT_CHAIN_FILTER, ACTIVE_MEMBERSHIP_FILTER, Cohort, CohortMembership as Role,
-    CustomUser, MenteeEvaluation, MentorAssignment, Term,
+    CustomUser, MenteeEvaluation, MenteeObservation, MentorAssignment, Term,
 )
 
 
@@ -21,7 +21,12 @@ class TrackerAccess:
             raise PermissionDenied
         self.configure = admin or Role.COMMUNITY_LEADER in roles
         self.supervise = self.configure or Role.SENIOR_MEMBER in roles
-        self.evaluate = self.active and (self.supervise or Role.MENTOR in roles)
+        # Only mentors score. Everyone supporting mentees can write observations.
+        self.evaluate = self.active and Role.MENTOR in roles
+        self.observe = self.active and (self.supervise or Role.MENTOR in roles)
+        self.author_role = next(
+            (label for role, label in Role.ROLE_CHOICES if role in roles and role != Role.MENTEE), "Administrator"
+        )
         self.terms = cohort.terms.all()
         if not self.configure:
             self.terms = self.terms.filter(is_active=True)
@@ -36,18 +41,26 @@ class TrackerAccess:
             is_active=True, cohort_memberships__cohort=cohort, cohort_memberships__is_active=True,
             cohort_memberships__role=Role.MENTEE,
         )
-        self.records = MenteeEvaluation.objects.filter(term__in=self.terms).select_related(
+        self.records = MenteeEvaluation.active.filter(term__in=self.terms).select_related(
             "mentor", "mentee", "term", "term__cohort", "activity"
         )
+        self.notes = MenteeObservation.active.filter(term__in=self.terms).select_related("author", "mentee", "term")
+        own_pairs = self.pairs.filter(mentor=user) if Role.MENTOR in roles else self.pairs.none()
+        # A mentor who also supervises the cohort still scores only their own mentees.
+        self.scorable = participants.filter(pk__in=own_pairs.values("mentee_id")).order_by(
+            "first_name", "last_name", "email"
+        )
         if not self.supervise:
-            self.pairs = self.pairs.filter(mentor=user) if Role.MENTOR in roles else self.pairs.none()
+            self.pairs = own_pairs
             participants = participants.filter(pk__in=self.pairs.values("mentee_id"))
             visible = Q(mentee__in=participants)
             if Role.MENTEE in roles:
                 visible |= Q(mentee=user)
             self.records = self.records.filter(visible)
+            self.notes = self.notes.filter(visible)
         self.mentees = participants.order_by("first_name", "last_name", "email")
-        visible_people = Q(pk__in=participants) | Q(pk__in=self.records.values("mentee_id"))
+        visible_people = (Q(pk__in=participants) | Q(pk__in=self.records.values("mentee_id"))
+                          | Q(pk__in=self.notes.values("mentee_id")))
         if Role.MENTEE in roles:
             visible_people |= Q(pk=user.pk)
         self.people = CustomUser.objects.filter(visible_people).order_by("first_name", "last_name", "email")

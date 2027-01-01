@@ -12,7 +12,7 @@ from core.views.mixins import AdminCreateView, AdminUpdateView
 
 def platform_users():
     """Users managed on these pages: never platform admins or superusers."""
-    return CustomUser.objects.filter(applications__slug="dreams").exclude(role=CustomUser.ADMIN).filter(is_superuser=False, is_staff=False)
+    return CustomUser.objects.dreams_users().exclude(role=CustomUser.ADMIN).filter(is_superuser=False, is_staff=False)
 
 
 class PlatformUserListView(AdminRequiredMixin, ListView):

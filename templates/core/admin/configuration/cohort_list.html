@@ -1,38 +1,59 @@
 {% extends "layouts/admin.html" %}
-{% load ui %}
+{% load ui static %}
 
 {% block title %}Cohorts{% endblock %}
 {% block vendor_styles %}{% include "components/vendor/datatables.html#styles" %}{% endblock %}
 {% block vendor_scripts %}{% include "components/vendor/datatables.html#scripts" %}{% endblock %}
 
+{% block page_styles %}<link rel="stylesheet" href="{% static 'css/pages/cohort-list.css' %}">{% endblock %}
+{% block page_scripts %}<script src="{% static 'js/components/cohort-actions.js' %}"></script>{% endblock %}
+
 {% block page_content %}
-{% page_header eyebrow="Configuration" title="Cohorts" description="Set a start and end date for each cohort; the end date defaults to the default cohort length." %}
+{% page_header eyebrow="DREAMS" title="Cohorts" description="Open a cohort to view details. Use Manage for terms and members." %}
     {% include "components/table_filters.html" with table_id="cohorts-table" fields="Location,Chapter,Status" only %}
     <a href="{% url 'cohort_create' %}" data-form-drawer class="button button--primary"><i class="fi fi-rr-plus" aria-hidden="true"></i> Add cohort</a>
 {% endpage_header %}
 
 {% data_table id="cohorts-table" empty="No cohorts yet." %}
-    <thead><tr><th>Name</th><th>Chapter</th><th>Duration</th><th>Users</th><th>Terms</th><th>Status</th><th class="actions-column">Actions</th></tr></thead>
+    <thead><tr><th>Cohort</th><th>Chapter</th><th>Duration</th><th>Members</th><th>Terms</th><th>Status</th><th class="actions-column">Actions</th></tr></thead>
     <tbody>
         {% for cohort in cohorts %}
             <tr data-filter-status="{% if cohort.is_active %}Active{% else %}Inactive{% endif %}" data-filter-location="{{ cohort.chapter.location }}" data-filter-chapter="{{ cohort.chapter }}">
-                <td>
-                    <strong>{{ cohort.name }}</strong>
-                    {% if cohort.description %}<span class="cell-note">{{ cohort.description }}</span>{% endif %}
-                    <a href="{% url 'cohort_observations' cohort.pk %}" class="text-link observation-link" data-form-drawer aria-label="Mentor observations for {{ cohort.name }}">
-                        <i class="fi fi-rr-document-signed" aria-hidden="true"></i> Mentor observations
-                    </a>
+                {% url 'cohort_manage' cohort.pk as manage_url %}
+                <td class="cohort-info" data-order="{{ cohort.name }}" data-search="{{ cohort.name }} {{ cohort.description }}">
+                    <a class="cohort-name" title="View cohort overview" href="{% url 'cohort_detail' cohort.pk %}">{{ cohort.name }}</a>
+                    {% if cohort.description %}<span class="cell-note" title="{{ cohort.description }}">{{ cohort.description }}</span>{% endif %}
                 </td>
-                <td>{% include "components/cell_stack.html" with primary=cohort.chapter.name note=cohort.chapter.location.name only %}</td>
-                <td data-order="{{ cohort.start_date|date:'Y-m-d' }}">{% with start=cohort.start_date|date:"d M Y" end=cohort.end_date|date:"d M Y" %}{% include "components/cell_stack.html" with primary=start note="to "|add:end only %}{% endwith %}</td>
-                <td>{{ cohort.user_count }}</td>
-                <td data-order="{{ cohort.term_count }}">
-                    <a class="text-link" href="{% url 'cohort_manage' cohort.pk %}#terms">Manage terms ({{ cohort.term_count }})</a>
-                    <a class="text-link" href="{% url 'tracker' cohort.pk %}">Mentee tracker</a>
+                <td data-label="Chapter">{% include "components/cell_stack.html" with primary=cohort.chapter.name note=cohort.chapter.location.name only %}</td>
+                <td data-label="Duration" data-order="{{ cohort.start_date|date:'Y-m-d' }}">{% with start=cohort.start_date|date:"d M Y" end=cohort.end_date|date:"d M Y" %}{% include "components/cell_stack.html" with primary=start note="to "|add:end only %}{% endwith %}</td>
+                <td data-label="Members" data-order="{{ cohort.user_count }}">
+                    <a class="text-link cohort-count" href="{{ manage_url }}#members" aria-label="Manage members for {{ cohort.name }} ({{ cohort.user_count }})">{{ cohort.user_count }}<span>member{{ cohort.user_count|pluralize }}</span></a>
                 </td>
-                <td>{% status_badge cohort.is_active %}{% include "core/tracker/status.html" with listing=True %}</td>
-                {% url 'cohort_manage' cohort.pk as manage_url %}{% url 'scope_resources' 'cohort' cohort.pk as resources_url %}{% url 'cohort_detail' cohort.pk as view_url %}{% url 'cohort_edit' cohort.pk as edit_url %}{% url 'cohort_delete' cohort.pk as delete_url %}
-                {% row_actions edit_url delete_url view_url=view_url resources_url=resources_url confirm="Delete this cohort and all of its role assignments?" manage_url=manage_url %}
+                <td data-label="Terms" data-order="{{ cohort.term_count }}">
+                    <a class="text-link cohort-count" href="{{ manage_url }}#terms" aria-label="Manage terms for {{ cohort.name }} ({{ cohort.term_count }})">{{ cohort.term_count }}<span>term{{ cohort.term_count|pluralize }}</span></a>
+                </td>
+                <td class="cohort-status" data-search="{% if cohort.is_active %}Active{% else %}Inactive{% endif %}">
+                    {% status_badge cohort.is_active %}
+                    {% if not cohort.chapter.is_active %}<small class="cell-note">Chapter inactive</small>
+                    {% elif not cohort.chapter.location.is_active %}<small class="cell-note">Location inactive</small>{% endif %}
+                </td>
+                <td class="cohort-actions">
+                    <div class="cohort-tools">
+                        <a class="button button--secondary" href="{{ manage_url }}" aria-label="Manage {{ cohort.name }}">Manage</a>
+                        <a class="text-link" href="{% url 'tracker' cohort.pk %}" aria-label="Mentee tracker for {{ cohort.name }}">Tracker</a>
+                        <a class="text-link" href="{% url 'cohort_observations' cohort.pk %}" data-form-drawer aria-label="Mentee observations for {{ cohort.name }}">Observations</a>
+                        <button class="text-button" type="button" title="More actions" popovertarget="cohort-options-{{ cohort.pk }}" aria-label="More actions for {{ cohort.name }}">
+                            <span aria-hidden="true">•••</span>
+                        </button>
+                    </div>
+                    <div class="cohort-options" id="cohort-options-{{ cohort.pk }}" popover>
+                        <a href="{% url 'cohort_edit' cohort.pk %}" data-form-drawer><i class="fi fi-rr-pencil" aria-hidden="true"></i> Edit cohort</a>
+                        <a href="{% url 'scope_resources' 'cohort' cohort.pk %}" data-resource-drawer><i class="fi fi-rr-folder-open" aria-hidden="true"></i> Upload / Resources</a>
+                        <a href="{% url 'cohort_timeline' cohort.pk %}"><i class="fi fi-rr-time-forward" aria-hidden="true"></i> Activity timeline</a>
+                        <a href="{% url 'cohort_settings' cohort.pk %}"><i class="fi fi-rr-settings-sliders" aria-hidden="true"></i> Cohort settings</a>
+                        {% include "core/tracker/status.html" with listing=True %}
+                    </div>
+                </td>
             </tr>
         {% endfor %}
     </tbody>

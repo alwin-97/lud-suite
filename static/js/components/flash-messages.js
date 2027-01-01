@@ -7,7 +7,12 @@
                 toast.remove();
                 if (!stack.childElementCount) stack.remove();
             }
-            const timer = setTimeout(dismiss, 10000);
+            let timer = setTimeout(dismiss, 10000);
+            // A keyboard user following a saved record should not lose focus.
+            toast.addEventListener('focusin', () => clearTimeout(timer));
+            toast.addEventListener('focusout', event => {
+                if (!toast.contains(event.relatedTarget)) timer = setTimeout(dismiss, 10000);
+            });
             toast.querySelector('[data-dismiss-message]').addEventListener('click', dismiss);
         });
     }

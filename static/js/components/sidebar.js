@@ -11,26 +11,50 @@
     var preferredCollapsed = false;
     try { preferredCollapsed = localStorage.getItem(STORAGE_KEY) === 'collapsed'; } catch (e) {}
 
+    var sidebar = document.getElementById('sidebar');
+    var shell = sidebar.parentElement;
+    var menu = document.getElementById('mobile-navigation');
+
     function setExpandedLabel() {
-        var collapsed = root.classList.contains('sidebar-collapsed');
-        toggle.setAttribute('aria-expanded', String(!collapsed));
-        toggle.setAttribute('aria-label', collapsed ? 'Expand sidebar' : 'Collapse sidebar');
+        var mobile = narrowViewport.matches;
+        var expanded = mobile ? menu.open : !preferredCollapsed;
+        toggle.setAttribute('aria-expanded', String(expanded));
+        toggle.setAttribute('aria-label', mobile ? 'Open navigation' : expanded ? 'Collapse sidebar' : 'Expand sidebar');
+        toggle.setAttribute('aria-controls', mobile ? menu.id : sidebar.id);
     }
 
     function adaptSidebar() {
-        root.classList.toggle('sidebar-collapsed', narrowViewport.matches || preferredCollapsed);
+        // Reuse the same links, group state and active section at every width.
+        if (narrowViewport.matches) {
+            menu.appendChild(sidebar);
+            toggle.setAttribute('aria-haspopup', 'dialog');
+        } else {
+            if (menu.open) menu.close();
+            shell.prepend(sidebar);
+            toggle.removeAttribute('aria-haspopup');
+        }
+        root.classList.toggle('sidebar-collapsed', !narrowViewport.matches && preferredCollapsed);
         setExpandedLabel();
     }
 
     adaptSidebar();
     narrowViewport.addEventListener('change', adaptSidebar);
+    menu.addEventListener('close', setExpandedLabel);
+    menu.addEventListener('click', function (event) {
+        if (event.target.closest('a')) menu.close();
+        // Also support browsers without dialog closedby="any".
+        if (event.target === menu && event.clientX > menu.getBoundingClientRect().right) menu.close();
+    });
 
     toggle.addEventListener('click', function () {
-        var collapsed = root.classList.toggle('sidebar-collapsed');
-        preferredCollapsed = collapsed;
-        try {
-            localStorage.setItem(STORAGE_KEY, collapsed ? 'collapsed' : 'expanded');
-        } catch (e) {}
+        if (narrowViewport.matches) {
+            menu.showModal();
+        } else {
+            preferredCollapsed = root.classList.toggle('sidebar-collapsed');
+            try {
+                localStorage.setItem(STORAGE_KEY, preferredCollapsed ? 'collapsed' : 'expanded');
+            } catch (e) {}
+        }
         setExpandedLabel();
     });
 

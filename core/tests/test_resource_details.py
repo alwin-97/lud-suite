@@ -94,10 +94,11 @@ class ConfigurationDetailTests(PlatformTestCase):
         cohort_id = self.cohort.pk
         self.client.post(reverse("cohort_delete", args=[cohort_id]))
         event.refresh_from_db()
-        self.assertIsNone(event.cohort_id)
+        self.assertEqual(event.cohort_id, cohort_id)
+        self.assertFalse(event.cohort.is_active)
         for kind, obj in self.resources()[:-1]:
             self.assertContains(self.client.get(reverse(f"{kind}_detail", args=[obj.pk])), "Preserved activity history")
-        deletion = ChangeHistory.objects.get(entity_type="Cohort", entity_id=cohort_id, action="delete")
+        deletion = ChangeHistory.objects.get(entity_type="Cohort", entity_id=cohort_id, action="deactivate")
         self.assertEqual(deletion.details["scope_ids"]["location"], self.location.pk)
 
     def test_audit_pagination_and_filters(self):
@@ -130,7 +131,7 @@ class ConfigurationDetailTests(PlatformTestCase):
                                                      "location": self.location.pk})
         self.cohort.delete()
         entry.refresh_from_db()
-        self.assertIsNone(entry.cohort_id)
+        self.assertEqual(entry.cohort_id, self.cohort.pk)
         self.assertContains(self.client.get(reverse("location_detail", args=[self.location.pk])), "Legacy history")
 
     def test_members_and_structure_paginate_independently(self):

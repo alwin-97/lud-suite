@@ -1,0 +1,54 @@
+.permission-summary { color: var(--muted); font-size: .9rem; margin: 0; }
+#permissions-matrix-form { container-type: inline-size; }
+#permissions-matrix-form section { margin-top: 1rem; scroll-margin-bottom: 8rem; }
+.permission-table label { min-height: 44px; border-radius: var(--radius-small); }
+.permission-table label:hover { background: var(--hover); }
+.permission-table label span { display: none; }
+.permission-table .permission-changed label { background: var(--green-faint); }
+.permission-table input { scroll-margin-block: calc(var(--app-bar-height) + var(--page-context-height) + 2rem) 9rem; }
+.permission-actions {
+    position: sticky;
+    bottom: .5rem;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .5rem;
+    background: var(--surface);
+    padding: .75rem 1rem;
+    margin-top: 1rem;
+    border-radius: var(--radius-medium);
+    border: 1px solid var(--line);
+    box-shadow: var(--elevation-2);
+}
+.permission-actions output { margin-right: auto; font-size: .88rem; color: var(--green-dark); }
+.permission-actions .text-button { padding: .5rem; }
+@container (max-width: 48rem) {
+    .permission-table, .permission-table tbody { display: block; }
+    .permission-table thead { display: none; }
+    .permission-table tr {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: .35rem;
+        padding: .85rem;
+    }
+    .permission-table td { padding: 0; border: none; }
+    .permission-table td:first-child { grid-column: 1 / -1; }
+    .permission-table label { flex-direction: column; gap: .3rem; padding: .4rem 0; }
+    .permission-table label span { display: block; font-size: .8rem; }
+    .permission-actions { padding: .5rem; justify-content: center; }
+    .permission-actions .button { padding-inline: .75rem; }
+    .permission-actions output { width: 100%; text-align: center; }
+    .permission-actions output:empty { display: none; }
+}
+@container (max-width: 22rem) {
+    .permission-table tr { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .permission-table label { flex-direction: row; }
+}
+@media (max-width: 640px) {
+    .admin-content:has(#permissions-matrix-form) .detail-nav {
+        gap: .2rem;
+        margin-top: .6rem;
+    }
+    .admin-content:has(#permissions-matrix-form) .page-heading--split { gap: .65rem; }
+    .admin-content:has(#permissions-matrix-form) .page-heading > div > p:last-child { display: none; }
+}

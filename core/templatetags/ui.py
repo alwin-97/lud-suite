@@ -69,16 +69,17 @@ def status_badge(active, on="Active", off="Inactive"):
 
 
 @register.inclusion_tag("components/row_actions.html", takes_context=True)
-def row_actions(context, edit_url, delete_url="", confirm="Delete this item?", edit_label="Edit", manage_url="", view_url="", resources_url=""):
+def row_actions(context, edit_url, delete_url="", confirm="Deactivate this item?",
+                edit_label="Edit", manage_url="", view_url="", resources_url="", is_active=True):
     """Renders the actions <td>: an optional Manage link, an Edit link and,
-    optionally, a confirmed POST delete."""
+    optionally, a confirmed POST deactivation."""
     return {
         "resources_url": resources_url,
         "view_url": view_url,
         "manage_url": manage_url,
         "edit_url": edit_url,
         "edit_label": edit_label,
-        "delete_url": delete_url,
+        "delete_url": delete_url if is_active else "",
         "confirm": confirm,
         "csrf_token": context.get("csrf_token"),
     }
@@ -129,3 +130,10 @@ def pagination(context, page, param="page", anchor="", label="Records"):
         "next_url": url(page.next_page_number()) if page.has_next() else "",
     }
 
+
+
+@register.simple_tag(takes_context=True)
+def cohort_home_url(context, cohort):
+    from core.navigation import cohort_home
+
+    return cohort_home(context["user"], cohort)

@@ -86,8 +86,8 @@ class UserActivityReportForm(StyledModelForm):
         self.fields["term"].queryset = Term.objects.filter(
             cohort__in=cohorts, is_active=True
         ).order_by("cohort", "sequence")
-        self.fields["activity"].queryset = CohortActivity.objects.filter(
-            audience_filter(self.memberships), cohort__in=cohorts
+        self.fields["activity"].queryset = CohortActivity.active.filter(
+            audience_filter(self.memberships), cohort__in=cohorts, term__is_active=True
         ).order_by("cohort", "term__sequence", "sequence")
 
         # By default non-reviewers only see draft / submitted

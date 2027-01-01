@@ -3,12 +3,19 @@ subclasses (see core/views/configuration.py) so each one is easy to grep."""
 from django.contrib import messages
 from django.http import HttpResponseRedirect, JsonResponse
 from django.db import transaction
-from django.db.models.deletion import ProtectedError
 from django.shortcuts import redirect
 from django.urls import reverse
+from django.utils.html import format_html
 from django.views.generic import CreateView, DeleteView, UpdateView
 
 from core.permissions import AdminRequiredMixin
+
+
+def save_notice(request, message, destination, label):
+    """Offer the next step without forcing users out of a batch of edits."""
+    if request.headers.get("X-Form-Drawer") == "true" and destination:
+        message = format_html('{} <a class="text-link" href="{}">{}</a>', message, destination, label)
+    messages.success(request, message)
 
 
 class DrawerResponseMixin:
@@ -125,7 +132,11 @@ class AdminFormMixin(AdminRequiredMixin, DrawerFormMixin):
             description=self.get_success_message(),
             details=audit_details,
         )
-        messages.success(self.request, self.get_success_message())
+        if isinstance(self.object, Cohort) and action == ChangeHistory.Action.CREATE:
+            save_notice(self.request, self.get_success_message(),
+                        reverse("cohort_manage", args=[self.object.pk]), "Set up cohort")
+        else:
+            messages.success(self.request, self.get_success_message())
         return response
 
     def get_context_data(self, **kwargs):
@@ -163,40 +174,26 @@ class AdminUpdateView(AdminFormMixin, UpdateView):
 
 
 class AdminDeleteView(AdminRequiredMixin, DeleteView):
-    """POST-only delete. A PROTECT foreign key shows protected_message instead."""
+    """Retain children and audit links when a scope becomes inactive."""
 
     http_method_names = ["post"]
     list_url_name = None
-    protected_message = ""
 
-    def get_success_url(self):
-        return reverse(self.list_url_name)
-
+    @transaction.atomic
     def form_valid(self, form):
-        verbose = self.model._meta.verbose_name
         from core.models import ChangeHistory, log_change
-        audit_details = {}
-        if self.model._meta.model_name in {"location", "chapter", "cohort"}:
-            from core.services.audit import scope_ids
-            audit_details = {"scope_ids": scope_ids(self.object)}
-        try:
-            name = str(self.object)
-            pk = self.object.pk
-            self.object.delete()
-        except ProtectedError:
-            messages.error(
-                self.request,
-                self.protected_message or f"This {verbose} is in use. Deactivate it instead.",
-            )
-        else:
-            log_change(
-                actor=self.request.user,
-                action=ChangeHistory.Action.DELETE,
-                entity_type=verbose.capitalize(),
-                entity_name=name,
-                entity_id=pk,
-                description=f"{verbose.capitalize()} '{name}' deleted.",
-                details=audit_details,
-            )
-            messages.success(self.request, f"{verbose.capitalize()} deleted successfully.")
-        return redirect(self.get_success_url())
+        from core.services.audit import scope_ids
+
+        label = self.model._meta.verbose_name.capitalize()
+        self.object.deactivate()
+        log_change(
+            actor=self.request.user,
+            action=ChangeHistory.Action.DEACTIVATE,
+            entity_type=label,
+            entity_name=str(self.object),
+            entity_id=self.object.pk,
+            description=f"{label} '{self.object}' deactivated.",
+            details={"scope_ids": scope_ids(self.object)},
+        )
+        messages.success(self.request, f"{label} deactivated. Related records were retained.")
+        return redirect(self.list_url_name)

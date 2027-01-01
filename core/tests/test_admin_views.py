@@ -138,6 +138,10 @@ class AdminConfigurationViewTests(PlatformTestCase):
                 response = self.client.post(reverse(f"{name}_create"), data, HTTP_X_FORM_DRAWER="true")
                 self.assertEqual(response.json(), {"saved": True})
                 obj = model.objects.get(name=data["name"])
+                if name == "cohort":
+                    page = self.client.get(reverse("cohort_list"))
+                    setup = reverse("cohort_manage", args=[obj.pk])
+                    self.assertContains(page, f'href="{setup}">Set up cohort</a>')
                 data = {**data, "name": data["name"] + " edited"}
                 response = self.client.post(reverse(f"{name}_edit", args=[obj.pk]), data, HTTP_X_FORM_DRAWER="true")
                 self.assertEqual(response.json(), {"saved": True})
@@ -146,7 +150,7 @@ class AdminConfigurationViewTests(PlatformTestCase):
                 page = self.client.get(reverse(f"{name}_list"))
                 self.assertContains(page, f"{name.capitalize()} updated successfully.")
 
-    def test_location_in_use_cannot_be_deleted(self):
+    def test_location_deactivation_retains_children(self):
         location, _, _ = self.create_cohort()
 
         response = self.client.post(
@@ -154,8 +158,10 @@ class AdminConfigurationViewTests(PlatformTestCase):
             follow=True,
         )
 
-        self.assertContains(response, "Deactivate it instead")
-        self.assertTrue(Location.objects.filter(pk=location.pk).exists())
+        self.assertContains(response, "Location deactivated")
+        location.refresh_from_db()
+        self.assertFalse(location.is_active)
+        self.assertTrue(location.chapters.get().is_active)
 
     def test_default_duration_can_be_configured(self):
         self.client.post(reverse("dreams_settings"), {"duration_months": "12"})
@@ -274,6 +280,16 @@ class CohortManageTests(PlatformTestCase):
         self.create_member("member@example.com", cohort=self.cohort)
         self.assertContains(self.client.get(self.manage_url()), "member@example.com")
         self.assertContains(self.client.get(reverse("cohort_list")), self.manage_url())
+
+    def test_cohort_list_links_and_actions_target_the_row_cohort(self):
+        response = self.client.get(reverse("cohort_list"))
+        pk = self.cohort.pk
+        self.assertContains(response, f'popovertarget="cohort-options-{pk}"', count=1)
+        self.assertContains(response, f'id="cohort-options-{pk}" popover', count=1)
+        for route in ("cohort_detail", "tracker", "cohort_edit", "cohort_timeline", "cohort_settings"):
+            self.assertContains(response, f'href="{reverse(route, args=[pk])}"')
+        self.assertContains(response, f'href="{self.manage_url()}#members"')
+        self.assertContains(response, f'action="{reverse("cohort_status", args=[pk])}"')
 
     def test_admin_can_add_member_and_duplicate_is_rejected(self):
         data = {"user": self.person.pk, "role": CohortMembership.MENTOR}

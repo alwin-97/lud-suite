@@ -29,6 +29,7 @@
     font-size: 0.875rem;
 }
 .tracker-bar progress { width: 100%; accent-color: var(--green); }
+.tracker-record:target { scroll-margin-top: 6rem; outline: 2px solid var(--green); border-radius: var(--radius-medium); }
 .tracker-record summary { line-height: 1.8; }
 .tracker-record .tracker-grid { background: var(--surface-low); border-radius: var(--radius-small); padding: 1rem; }
 .form-field:has([data-rating]) {
@@ -96,12 +97,6 @@
 .tracker-filters + .section-heading { margin-top: 1rem; }
 .tracker-panel > .mentor-observation { margin-top: 1rem; }
 .tracker-panel > .mentor-observation p:last-child { margin-bottom: 0; }
-
-#cohorts-table :is(th,td) { padding-inline: .65rem; }
-#cohorts-table .table-actions { white-space: normal; min-width: 13rem; width: 25%; }
-#cohorts-table .table-actions > :is(a,form) { white-space: nowrap; margin: .3rem .65rem .3rem 0; }
-#cohorts-table .observation-link { width: max-content; }
-#cohorts-table td:nth-child(5) a { display: block; white-space: nowrap; margin-block: .35rem; }
 
 /* Mentee tracker */
 .tracker-home { container-type: inline-size; }
@@ -179,7 +174,7 @@
 .session-body { padding: 1rem 1.2rem; }
 .session-body .tracker-grid p { margin: 0; }
 @container (max-width: 580px) {
-    .tracker-nav a { padding: .7rem .35rem; font-size: .82rem; flex: 1; }
+    .tracker-nav a { padding: .7rem .25rem; font-size: .82rem; flex: 1 1 auto; overflow-wrap: normal; }
     .tracker-record > summary { grid-template-columns: minmax(0,1fr) auto auto; gap: .5rem; padding: .875rem; font-size: .9rem; }
     .session-topic { grid-row: 2; grid-column: 1 / -1; }
     .session-score { padding: .25rem .5rem; font-size: .8rem; }
@@ -188,4 +183,20 @@
 @media (max-width: 900px) {
     .tracker-score-menu > div { left: 0; right: auto; width: 100%; }
     html:not(.page-context-minimized) .admin-content:has(> .tracker-home) > .page-context { position: relative; top: 0; margin-bottom: .5rem; }
+}
+
+/* Keep the cohort shortcuts compact above the terms on narrow screens. */
+@media (max-width: 640px) {
+    .admin-content:has(> #terms) .page-context .page-heading-actions {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: .4rem;
+    }
+    .admin-content:has(> #terms) .page-context .button {
+        padding: .4rem;
+        text-align: center;
+        font-size: .82rem;
+    }
+    .admin-content:has(> #terms) .page-context .button i { display: none; }
+    .admin-content:has(> #terms) .detail-nav { gap: .25rem; margin-top: .5rem; }
 }

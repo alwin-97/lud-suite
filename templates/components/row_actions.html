@@ -7,7 +7,7 @@
     {% if delete_url %}
         <form method="post" action="{{ delete_url }}" data-confirm="{{ confirm }}">
             {% csrf_token %}
-            <button type="submit" class="text-button text-button--danger"><i class="fi fi-rr-trash" aria-hidden="true"></i> Delete</button>
+            <button type="submit" class="text-button text-button--danger"><i class="fi fi-rr-pause" aria-hidden="true"></i> Deactivate</button>
         </form>
     {% endif %}
 </td>

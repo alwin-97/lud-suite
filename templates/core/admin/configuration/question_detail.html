@@ -6,19 +6,22 @@
 {% block page_content %}
 {% with location=cohort.chapter.location %}
 {% page_header eyebrow=cohort.name|add:" · "|add:term.name title=question.title description="Target: "|add:question.get_target_audience_display|add:" · "|add:term.name %}
-    <a href="{% url 'cohort_term_detail' cohort.pk term.pk %}" class="button button--secondary">
+    <a href="{% url 'cohort_term_detail' cohort.pk term.pk %}#questions" class="button button--secondary">
         <i class="fi fi-rr-arrow-left" aria-hidden="true"></i> Back to {{ term.name }}
     </a>
+    {% if request.GET.from == "questions" %}
+        <a href="{% url 'workspace_home' %}?view=questions{% if request.GET.pending == '1' %}&amp;pending=1{% endif %}&amp;page={{ request.GET.page|default:'1'|urlencode }}" class="button button--secondary">Back to {% if request.GET.pending == '1' %}to-do list{% else %}questions{% endif %}</a>
+    {% endif %}
     {% if can_manage %}
         <a href="{% url 'cohort_term_question_edit' cohort.pk term.pk question.pk %}" data-form-drawer class="button button--secondary">
             <i class="fi fi-rr-pencil" aria-hidden="true"></i> Edit question
         </a>
     {% endif %}
-    {% if can_delete %}
-        <form method="post" action="{% url 'cohort_term_question_delete' cohort.pk term.pk question.pk %}" data-confirm="Are you sure you want to delete this question and all participant answers?">
+    {% if can_delete and question.is_active %}
+        <form method="post" action="{% url 'cohort_term_question_delete' cohort.pk term.pk question.pk %}" data-confirm="Deactivate this question? Participant answers will be retained.">
             {% csrf_token %}
             <button type="submit" class="u-color-danger button button--secondary">
-                <i class="fi fi-rr-trash" aria-hidden="true"></i> Delete question
+                <i class="fi fi-rr-pause" aria-hidden="true"></i> Deactivate question
             </button>
         </form>
     {% endif %}

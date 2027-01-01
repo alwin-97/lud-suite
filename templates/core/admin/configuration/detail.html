@@ -5,9 +5,10 @@
 
 {% block page_content %}
 {% page_header eyebrow=resource_type title=resource.name description="Complete details, memberships and change history." sections=page_sections %}
-    <a href="{{ list_url }}" class="button button--secondary">Back to list</a>
+    <a href="{{ list_url }}" class="button button--secondary">{% if cohort %}All cohorts{% else %}Back to list{% endif %}</a>
     <a href="{{ resource_library_url }}" class="button button--secondary" data-resource-drawer>Resources ({{ shared_resource_count }})</a>
-    {% if cohort %}<a href="{% url 'cohort_manage' cohort.pk %}" class="button button--secondary">Manage cohort</a>{% endif %}
+    {% if cohort %}<a href="{% url 'cohort_manage' cohort.pk %}" class="button button--secondary">Manage cohort</a>
+        <a href="{% url 'tracker' cohort.pk %}" class="button button--secondary">Mentee tracker</a>{% endif %}
     <a href="{{ edit_url }}" data-form-drawer class="button button--primary">Edit {{ resource_type|lower }}</a>
 {% endpage_header %}
 

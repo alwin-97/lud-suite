@@ -30,6 +30,15 @@
 {% endblock %}
 
 {% block body %}
+    <a class="skip-content" href="#main-content">Skip to main content</a>
+    {% if not portal %}
+        <dialog id="mobile-navigation" aria-label="Navigation" closedby="any">
+            <form method="dialog">
+                <strong>DREAMS</strong>
+                <button class="icon-button" aria-label="Close navigation" autofocus><i class="fi fi-rr-cross" aria-hidden="true"></i></button>
+            </form>
+        </dialog>
+    {% endif %}
     {% include "components/forms/drawer_shell.html" %}
     {% include "components/confirm_dialog.html" only %}
     {% if portal %}
@@ -49,7 +58,7 @@
             <div class="admin-surface">
                 {% include "components/flash_messages.html" with messages=messages only %}
 
-                <main class="admin-content">
+                <main class="admin-content" id="main-content" tabindex="-1">
                     {% block page_content %}{% endblock %}
                 </main>
             </div>

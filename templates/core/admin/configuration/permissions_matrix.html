@@ -3,37 +3,21 @@
 
 {% block title %}Role Permissions Matrix{% endblock %}
 
+{% block page_styles %}<link rel="stylesheet" href="{% static 'css/pages/permissions.css' %}">{% endblock %}
+{% block page_scripts %}<script src="{% static 'js/components/permissions.js' %}"></script>{% endblock %}
 {% block page_content %}
-{% page_header eyebrow="Access Control &amp; Security" title="Role Permissions Matrix" description="Configure granular Create, Read, Update, and Delete permissions per participant role across all cohort resources and timeline modules." %}
+{% page_header eyebrow="DREAMS" title="Role Permissions Matrix" sections=page_sections description="Set access by role. Administrators retain full access." %}
     <a href="{% url 'configuration_home' %}" class="button button--secondary">
         <i class="fi fi-rr-arrow-left" aria-hidden="true"></i> Back to configuration
     </a>
 {% endpage_header %}
 
-<section class="stat-grid" aria-label="Permissions matrix overview">
-    {% include "components/stat_card.html" with value=roles_matrix|length label="Participant Roles" only %}
-    {% include "components/stat_card.html" with value=total_rules_count label="Total Permission Rules" only %}
-    {% include "components/stat_card.html" with value=custom_overrides_count label="Active Custom Overrides" only %}
-</section>
-
-{# Guidance Box #}
-<div class="u-mb-2 u-p-1-25-1-5 u-bg-surface u-border-1px-solid-line u-border-left-4px-solid-green u-border-radius-8px card">
-    <h3 class="u-row-center u-m-0-0-5-0 u-text-1 u-gap-0-5">
-        <i class="u-color-green fi fi-rr-shield-check" aria-hidden="true"></i>
-        Role-Based Access Control (RBAC) Architecture
-    </h3>
-    <p class="u-m-0 u-text-0-9 u-color-ink u-line-height-1-5">
-        Permissions configured here govern what cohort members can see and do within their assigned cohorts.
-        <strong>Platform Administrators</strong> always retain full system-wide CRUD access.
-        If a permission is not explicitly saved in the database, the system defaults defined in platform configuration apply automatically.
-    </p>
-</div>
-
+<p class="permission-summary">{{ roles_matrix|length }} roles · {{ total_rules_count }} rules · {{ custom_overrides_count }} custom rules</p>
 <form method="post" id="permissions-matrix-form">
     {% csrf_token %}
 
     {% for role in roles_matrix %}
-        <section class="u-mb-2-5 section-block">
+        <section class="section-block" id="role-{{ role.code }}">
             <div class="u-overflow-hidden u-panel card">
                 {# Card Header #}
                 <div class="u-row-between u-wrap u-gap-1 u-p-1-25-1-5 u-bg-neutral-soft u-border-bottom-2px-solid-line">
@@ -41,7 +25,7 @@
                         <span class="u-text-1 u-p-0-35-0-8 u-weight-600 role-chip">
                             <i class="fi fi-rr-user" aria-hidden="true"></i> {{ role.label }}
                         </span>
-                        <small class="u-text-0-85 cell-note">Internal role key: <code>{{ role.code }}</code></small>
+
                     </div>
                     <div class="u-row-center u-gap-0-5">
                         <button type="button" class="button button--secondary button--sm check-all-btn" data-role="{{ role.code }}">
@@ -54,11 +38,11 @@
                 </div>
 
                 {# Matrix Table #}
-                <div class="u-overflow-x-auto">
-                    <table class="u-width-100 u-border-collapse u-text-0-9 table">
+                <div class="permission-list">
+                    <table class="permission-table" aria-label="{{ role.label }} permissions">
                         <thead>
                             <tr class="u-border-bottom-1px-solid-line u-text-align-left u-bg-surface">
-                                <th class="u-p-0-9-1-5 u-width-45">Resource &amp; Scope</th>
+                                <th class="u-p-0-9-1-5 u-width-45">Resource</th>
                                 <th class="u-p-0-9-1 u-text-align-center u-width-13">
                                     <span title="Permission to create new entries">Create</span>
                                 </th>
@@ -69,7 +53,7 @@
                                     <span title="Permission to modify existing entries">Update</span>
                                 </th>
                                 <th class="u-p-0-9-1 u-text-align-center u-width-13">
-                                    <span title="Permission to delete or remove entries">Delete</span>
+                                    <span title="Permission to deactivate entries">Deactivate</span>
                                 </th>
                             </tr>
                         </thead>
@@ -90,33 +74,37 @@
                                     {# Create #}
                                     <td class="u-p-1 u-text-align-center u-vertical-align-middle">
                                         <label class="u-cursor-pointer u-inline-flex u-items-center u-justify-center u-width-100 u-height-100">
-                                            <input type="checkbox" name="perm_{{ role.code }}_{{ res.code }}_create"
+                                            <input type="checkbox" aria-label="Create · {{ res.label }} · {{ role.label }}" name="perm_{{ role.code }}_{{ res.code }}_create"
                                                    class="u-width-18px u-height-18px u-cursor-pointer u-accent-color-green perm-checkbox perm-{{ role.code }}"
                                                    {% if res.can_create %}checked{% endif %}>
+                                            <span>Create</span>
                                         </label>
                                     </td>
                                     {# Read #}
                                     <td class="u-p-1 u-text-align-center u-vertical-align-middle">
                                         <label class="u-cursor-pointer u-inline-flex u-items-center u-justify-center u-width-100 u-height-100">
-                                            <input type="checkbox" name="perm_{{ role.code }}_{{ res.code }}_read"
+                                            <input type="checkbox" aria-label="Read · {{ res.label }} · {{ role.label }}" name="perm_{{ role.code }}_{{ res.code }}_read"
                                                    class="u-width-18px u-height-18px u-cursor-pointer u-accent-color-green perm-checkbox perm-{{ role.code }}"
                                                    {% if res.can_read %}checked{% endif %}>
+                                            <span>Read</span>
                                         </label>
                                     </td>
                                     {# Update #}
                                     <td class="u-p-1 u-text-align-center u-vertical-align-middle">
                                         <label class="u-cursor-pointer u-inline-flex u-items-center u-justify-center u-width-100 u-height-100">
-                                            <input type="checkbox" name="perm_{{ role.code }}_{{ res.code }}_update"
+                                            <input type="checkbox" aria-label="Update · {{ res.label }} · {{ role.label }}" name="perm_{{ role.code }}_{{ res.code }}_update"
                                                    class="u-width-18px u-height-18px u-cursor-pointer u-accent-color-green perm-checkbox perm-{{ role.code }}"
                                                    {% if res.can_update %}checked{% endif %}>
+                                            <span>Update</span>
                                         </label>
                                     </td>
-                                    {# Delete #}
+                                    {# Deactivate #}
                                     <td class="u-p-1 u-text-align-center u-vertical-align-middle">
                                         <label class="u-cursor-pointer u-inline-flex u-items-center u-justify-center u-width-100 u-height-100">
-                                            <input type="checkbox" name="perm_{{ role.code }}_{{ res.code }}_delete"
+                                            <input type="checkbox" aria-label="Deactivate · {{ res.label }} · {{ role.label }}" name="perm_{{ role.code }}_{{ res.code }}_delete"
                                                    class="u-width-18px u-height-18px u-cursor-pointer u-accent-color-green perm-checkbox perm-{{ role.code }}"
                                                    {% if res.can_delete %}checked{% endif %}>
+                                            <span>Deactivate</span>
                                         </label>
                                     </td>
                                 </tr>
@@ -128,43 +116,12 @@
         </section>
     {% endfor %}
 
-    {# Actions Bar #}
-    <div class="u-panel u-row-between u-position-sticky u-bottom-1 u-z-index-10 u-wrap u-gap-1 u-p-1-25-1-5 u-box-shadow-floating card">
-        <div class="u-row-center u-gap-0-75">
-            <button type="submit" class="button button--primary">
-                <i class="fi fi-rr-disk" aria-hidden="true"></i> Save Permissions Matrix
-            </button>
-            <a href="{% url 'configuration_home' %}" class="button button--secondary">Cancel</a>
-        </div>
-        <div>
-            <button type="submit" name="action" value="reset_defaults" class="u-color-danger button button--secondary" data-confirm="Reset all role permissions to platform system defaults? This will erase custom overrides.">
-                <i class="fi fi-rr-refresh" aria-hidden="true"></i> Reset to System Defaults
-            </button>
-        </div>
+    <div class="permission-actions">
+        <output aria-live="polite" id="permission-changes"></output>
+        <button type="submit" class="button button--primary">Save changes</button>
+        <a href="{% url 'configuration_home' %}" class="button button--secondary">Cancel</a>
+        <button type="submit" name="action" value="reset_defaults" class="text-button text-button--danger"
+                data-confirm="Reset permissions for all roles? Custom rules will become inactive.">Reset all roles</button>
     </div>
 </form>
-
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-    // Select all buttons
-    document.querySelectorAll('.check-all-btn').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-            var role = this.getAttribute('data-role');
-            document.querySelectorAll('.perm-' + role).forEach(function (cb) {
-                cb.checked = true;
-            });
-        });
-    });
-
-    // Clear all buttons
-    document.querySelectorAll('.uncheck-all-btn').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-            var role = this.getAttribute('data-role');
-            document.querySelectorAll('.perm-' + role).forEach(function (cb) {
-                cb.checked = false;
-            });
-        });
-    });
-});
-</script>
 {% endblock %}

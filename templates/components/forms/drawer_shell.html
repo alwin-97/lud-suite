@@ -19,3 +19,11 @@
         <div class="form-drawer-content"></div>
     </div>
 </dialog>
+<dialog class="confirm-dialog" id="discard-changes" aria-labelledby="discard-title" aria-describedby="discard-description">
+    <h2 id="discard-title">Discard changes?</h2>
+    <p id="discard-description">Your changes haven’t been saved.</p>
+    <form method="dialog">
+        <button class="button button--secondary" value="cancel" autofocus>Keep editing</button>
+        <button class="button button--danger" value="discard">Discard changes</button>
+    </form>
+</dialog>

@@ -21,6 +21,13 @@
     gap: 0.75rem;
 }
 
+.workspace-cohort-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    margin-top: .85rem;
+}
+
 .workspace-cohort-header h3 {
     margin: 0 0 0.25rem;
     font-size: 1.05rem;
@@ -296,5 +303,19 @@
 @container (max-width: 24rem) {
     .section-heading .report-actions .button {
         flex-basis: 100%;
+    }
+}
+
+@media (max-width: 540px) {
+    .workspace-cohort-actions {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .workspace-cohort-actions .button {
+        padding-inline: .4rem;
+        text-align: center;
+    }
+    .workspace-cohort-actions .button:last-child:nth-child(odd) {
+        grid-column: 1 / -1;
     }
 }

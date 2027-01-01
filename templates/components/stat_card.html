@@ -1,4 +1,4 @@
-{% if href %}<a class="stat-card stat-card--link" href="{{ href }}">{% else %}<article class="stat-card">{% endif %}
+{% if href %}<a class="stat-card stat-card--link" href="{{ href }}"{% if drawer %} data-form-drawer{% endif %}>{% else %}<article class="stat-card">{% endif %}
     {% if icon %}<i class="fi fi-rr-{{ icon }}" aria-hidden="true"></i>{% endif %}
     <strong>{{ value }}</strong>
     <span>{{ label }}</span>

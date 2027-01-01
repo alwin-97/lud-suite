@@ -40,6 +40,15 @@ class ReportRoleTests(PlatformTestCase):
         self.mentor.save()
         self.assertContains(self.client.get(self.url), self.mentor_report.title)
 
+    def test_deactivation_preserves_report_and_excludes_it_from_hours(self):
+        args = [self.member.pk, self.mentor_report.pk]
+        self.assertRedirects(self.client.post(reverse("user_activity_report_delete", args=args)), self.url)
+        self.mentor_report.refresh_from_db()
+        self.assertFalse(self.mentor_report.is_active)
+        self.assertEqual(self.mentor_report.hours_spent, 5)
+        self.assertEqual(self.client.get(self.url).context["total_hours"], 2)
+        self.assertEqual(self.client.get(reverse("user_activity_report_edit", args=args)).status_code, 404)
+
     def test_multiple_roles_are_scoped_to_their_own_cohort(self):
         other = self.create_cohort(name="Another cohort")[2]
         self.member.cohort_memberships.create(cohort=other, role=CohortMembership.MENTEE)

@@ -3,11 +3,9 @@
 {% block title %}Mentee tracker · {{ cohort.name }}{% endblock %}
 {% block page_content %}
 {% page_header eyebrow=cohort.name title="Mentee tracker" %}
-    {% if user.is_dreams_admin %}
-        <a href="{% url 'cohort_manage' cohort.pk %}" class="button button--secondary">Back to cohort</a>
-    {% else %}
-        <a href="{% url 'workspace_home' %}#cohort-{{ cohort.pk }}" class="button button--secondary">My workspace</a>
-    {% endif %}
+    {% cohort_home_url cohort as back_url %}
+    <a href="{{ back_url }}" class="button button--secondary"><i class="fi fi-rr-arrow-left" aria-hidden="true"></i> Back to cohort</a>
+    {% if can_observe %}{% include "core/tracker/add_observation.html" %}{% endif %}
     {% if scoring_terms|length == 1 %}
         <a href="{% url 'evaluation_create' cohort.pk scoring_terms.0.pk %}{% if person %}?mentee={{ person.pk }}{% endif %}" data-form-drawer class="button button--primary">Score mentee</a>
     {% elif scoring_terms %}
@@ -25,8 +23,9 @@
 <div class="tracker tracker-home">
     <nav class="tracker-nav" aria-label="Mentee tracker">
         <a href="{% querystring tab=None page=None %}#feedback" {% if tab == 'feedback' %}aria-current="page"{% endif %}>Scores &amp; feedback</a>
+        <a href="{% querystring tab='observations' page=None %}" {% if tab == 'observations' %}aria-current="page"{% endif %}>Observations</a>
         <a href="{% querystring tab='progress' page=None %}" {% if tab == 'progress' %}aria-current="page"{% endif %}>Progress</a>
-        {% if access.evaluate or access.configure %}
+        {% if access.observe or access.configure %}
             <a href="{% querystring tab='measures' page=None %}" {% if tab == 'measures' %}aria-current="page"{% endif %}>Measures</a>
         {% endif %}
     </nav>
@@ -38,12 +37,37 @@
     </form>
     {% if not access.active %}
         <p class="muted">Evaluations are paused while the cohort or a parent group is inactive.</p>
-    {% elif access.evaluate and not scoring_terms %}
-        <p class="muted">Scoring requires an eligible mentee and an active term with evaluation measures.</p>
+    {% elif scoring_block %}
+        <p class="muted">
+        {% if scoring_block == "mentee" %}
+            {% if person %}This mentee isn’t available for scoring. <a class="text-link" href="{% querystring mentee=None page=None %}">Clear mentee filter</a>
+            {% elif not access.supervise %}Ask your cohort leader to assign you an active mentee before scoring.
+            {% else %}
+                Add an active mentee and assign their mentor before scoring.
+                {% has_perm "members" "read" cohort as read_members %}
+                {% has_perm "members" "update" cohort as update_members %}
+                {% has_perm "cohorts" "read" cohort as read_cohort %}
+                {% if read_cohort and read_members and update_members %}<a href="{% url 'cohort_manage' cohort.pk %}#members" class="text-link">Manage members</a>{% endif %}
+            {% endif %}
+        {% elif scoring_block == "term" %}
+            {% if term %}This term is inactive. <a class="text-link" href="{% querystring term=None page=None %}">Show all terms</a>
+            {% else %}Scoring needs an active term.
+                {% has_perm "terms" "create" cohort as create_term %}
+                {% if create_term %}<a class="text-link" data-form-drawer href="{% url 'cohort_term_create' cohort.pk %}">Add term</a>{% else %}Contact your cohort leader.{% endif %}
+            {% endif %}
+        {% else %}
+            {% if access.configure %}Add or import an active evaluation measure to start scoring.
+                {% if tab != "measures" %}<a class="text-link" href="{% querystring tab='measures' page=None %}">Set up measures</a>{% endif %}
+            {% else %}Ask your cohort leader to activate evaluation measures for this term.{% endif %}
+            {% if term %}<a class="text-link" href="{% querystring term=None page=None %}">Show all terms</a>{% endif %}
+        {% endif %}
+        </p>
     {% endif %}
     {% if tab == "progress" %}
         {% include "core/tracker/progress.html" %}
         {% if not records and not completion %}<p class="muted">Progress will appear after the first evaluation.</p>{% endif %}
+    {% elif tab == "observations" %}
+        {% include "core/tracker/observation_list.html" %}
     {% elif tab == "measures" %}
         {% include "core/tracker/measures.html" %}
     {% else %}

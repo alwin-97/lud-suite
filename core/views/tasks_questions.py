@@ -34,7 +34,7 @@ from core.permissions import (
     has_role_permission,
     visible_work,
 )
-from core.views.mixins import DrawerFormMixin, DrawerResponseMixin
+from core.views.mixins import DrawerFormMixin, DrawerResponseMixin, save_notice
 
 
 # ==============================================================================
@@ -83,7 +83,10 @@ class CohortTermTaskCreateView(RoleAccessRequiredMixin, DrawerFormMixin, CreateV
                 "allow_image": task.allow_image,
             },
         )
-        messages.success(self.request, f"Task '{task.title}' created successfully.")
+        destination = None
+        if visible_work(self.request.user, self.cohort, TermTask.objects.filter(pk=task.pk)).exists():
+            destination = reverse("cohort_term_task_detail", args=[self.cohort.pk, self.term.pk, task.pk])
+        save_notice(self.request, f"Task '{task.title}' created.", destination, "Open task")
         return redirect("cohort_term_task_detail", cohort_id=self.cohort.pk, term_id=self.term.pk, task_id=task.pk)
 
     def get_context_data(self, **kwargs):
@@ -286,19 +289,20 @@ class CohortTermTaskDeleteView(RoleAccessRequiredMixin, DeleteView):
     def get_queryset(self):
         return TermTask.objects.filter(term=self.term)
 
+    @transaction.atomic
     def form_valid(self, form):
         title = self.object.title
         log_change(
             actor=self.request.user,
-            action=ChangeHistory.Action.DELETE,
+            action=ChangeHistory.Action.DEACTIVATE,
             entity_type="Task",
             entity_name=title,
             entity_id=self.object.pk,
             cohort=self.cohort,
-            description=f"Deleted task '{title}' from {self.term.name}.",
+            description=f"Deactivated task '{title}' from {self.term.name}.",
         )
-        self.object.delete()
-        messages.success(self.request, f"Task '{title}' deleted successfully.")
+        self.object.deactivate()
+        messages.success(self.request, f"Task '{title}' deactivated.")
         return redirect("cohort_term_detail", cohort_id=self.cohort.pk, term_id=self.term.pk)
 
 
@@ -401,7 +405,10 @@ class CohortTermQuestionCreateView(RoleAccessRequiredMixin, DrawerFormMixin, Cre
                 "allow_image": question.allow_image,
             },
         )
-        messages.success(self.request, f"Question '{question.title}' created successfully.")
+        destination = None
+        if visible_work(self.request.user, self.cohort, TermQuestion.objects.filter(pk=question.pk)).exists():
+            destination = reverse("cohort_term_question_detail", args=[self.cohort.pk, self.term.pk, question.pk])
+        save_notice(self.request, f"Question '{question.title}' created.", destination, "Open question")
         return redirect(
             "cohort_term_question_detail",
             cohort_id=self.cohort.pk,
@@ -614,19 +621,20 @@ class CohortTermQuestionDeleteView(RoleAccessRequiredMixin, DeleteView):
     def get_queryset(self):
         return TermQuestion.objects.filter(term=self.term)
 
+    @transaction.atomic
     def form_valid(self, form):
         title = self.object.title
         log_change(
             actor=self.request.user,
-            action=ChangeHistory.Action.DELETE,
+            action=ChangeHistory.Action.DEACTIVATE,
             entity_type="Question",
             entity_name=title,
             entity_id=self.object.pk,
             cohort=self.cohort,
-            description=f"Deleted question '{title}' from {self.term.name}.",
+            description=f"Deactivated question '{title}' from {self.term.name}.",
         )
-        self.object.delete()
-        messages.success(self.request, f"Question '{title}' deleted successfully.")
+        self.object.deactivate()
+        messages.success(self.request, f"Question '{title}' deactivated.")
         return redirect("cohort_term_detail", cohort_id=self.cohort.pk, term_id=self.term.pk)
 
 

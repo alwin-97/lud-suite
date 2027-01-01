@@ -80,7 +80,7 @@ def roles_with_permission(roles, resource, action):
     action = action.removeprefix("can_")
     overrides = {
         perm.role: getattr(perm, f"can_{action}", False)
-        for perm in RolePermission.objects.filter(role__in=roles, resource=resource)
+        for perm in RolePermission.active.filter(role__in=roles, resource=resource)
     }
     return {
         role for role in roles
@@ -149,12 +149,12 @@ def get_mentor_assigned_mentee_ids(mentor_user, cohort):
         cohort=cohort, role=CohortMembership.MENTOR, **ACTIVE_MEMBERSHIP_FILTER
     ).exists():
         return set()
-    assignments = MentorAssignment.objects.filter(cohort=cohort, is_active=True)
+    assignments = MentorAssignment.objects.filter(cohort=cohort)
     mentees = CohortMembership.objects.filter(
         cohort=cohort, role=CohortMembership.MENTEE, is_active=True, user__is_active=True
     )
     if assignments.exists():
-        mentees = mentees.filter(user_id__in=assignments.filter(mentor=mentor_user).values("mentee_id"))
+        mentees = mentees.filter(user_id__in=assignments.filter(mentor=mentor_user, is_active=True).values("mentee_id"))
     return set(mentees.values_list("user_id", flat=True))
 
 
@@ -236,6 +236,10 @@ def report_memberships(user, target_user, action="read"):
     if user == target_user:
         return memberships.filter(role__in=permitted)
 
+    return _other_report_memberships(user, memberships, permitted)
+
+
+def _other_report_memberships(user, memberships, permitted):
     viewer_roles = {}
     for cid, role in user.cohort_memberships.filter(
         **ACTIVE_MEMBERSHIP_FILTER, role__in=permitted, cohort_id__in=memberships.values("cohort_id")
@@ -248,9 +252,28 @@ def report_memberships(user, target_user, action="read"):
             allowed |= Q(cohort_id=cid)
         elif CohortMembership.SENIOR_MEMBER in roles:
             allowed |= Q(cohort_id=cid, role__in=[CohortMembership.MENTOR, CohortMembership.MENTEE])
-        elif CohortMembership.MENTOR in roles and target_user.pk in get_mentor_assigned_mentee_ids(user, cid):
-            allowed |= Q(cohort_id=cid, role=CohortMembership.MENTEE)
+        elif CohortMembership.MENTOR in roles:
+            allowed |= Q(cohort_id=cid, role=CohortMembership.MENTEE,
+                         user_id__in=get_mentor_assigned_mentee_ids(user, cid))
     return memberships.filter(allowed)
+
+
+def mark_report_links(viewer, rows):
+    """Batch the same access checks as the report page for a list of memberships."""
+    if not rows:
+        return
+    memberships = CohortMembership.objects.filter(
+        **ACTIVE_MEMBERSHIP_FILTER, pk__in=[row.pk for row in rows], user__is_active=True,
+        user__app_grants__application__slug="dreams", user__app_grants__is_active=True,
+    )
+    if not viewer.is_dreams_admin:
+        permitted = roles_with_permission(dict(CohortMembership.ROLE_CHOICES), "reports", "read")
+        own = memberships.filter(user=viewer, role__in=permitted)
+        others = _other_report_memberships(viewer, memberships.exclude(user=viewer), permitted)
+        memberships = own | others
+    ids = set(memberships.values_list("pk", flat=True))
+    for row in rows:
+        row.show_report = row.pk in ids
 
 
 def report_cohort_ids(user, target_user, action="read"):

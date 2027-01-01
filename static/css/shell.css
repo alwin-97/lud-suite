@@ -593,46 +593,17 @@ html:not(.page-context-minimized) .page-heading {
 }
 
 @media (max-width: 640px) {
-    .app-bar {
-            padding-right: 0.5rem;
-        }
+    .admin-brand-text small { display: none; }
 
-    .admin-brand-text small {
-            display: none;
-        }
-
-    .sidebar-toggle {
-            display: none;
-        }
-
-    .admin-sidebar {
-            width: var(--sidebar-collapsed-width);
-            overflow: visible;
-        }
-
-    .sidebar-nav {
-            padding-inline: 0;
-            justify-items: center;
-        }
-
-    .sidebar-link {
-            justify-content: center;
-            width: 56px;
-            height: 40px;
-            padding: 0;
-            border-radius: 999px;
-        }
-
-    .sidebar-nav > .sidebar-link,
-        .sidebar-group {
-            margin: 4px 0;
-        }
-
-    .sidebar-label,
-        .sidebar-group-toggle,
-        .sidebar-submenu {
-            display: none;
-        }
+    .app-bar { gap: .125rem; padding-inline: .375rem; }
+    .app-bar .icon-button, .app-bar .account-button { width: 44px; height: 44px; }
+    .admin-brand { gap: .35rem; padding-right: 0; }
+    .admin-brand img { width: 40px; }
+    .admin-brand-text { min-width: 0; }
+    .admin-brand-text strong { overflow: hidden; text-overflow: ellipsis; }
+    .sidebar-group-toggle { width: 44px; height: 44px; }
+    .sidebar-sublink { min-height: 44px; }
+    .sidebar-group.open .sidebar-submenu { max-height: none; }
 
     .admin-main {
         --shell-gutter: 0.5rem;
@@ -694,4 +665,52 @@ html:not(.page-context-minimized) .dashboard-page .page-heading {
     .page-context .page-heading--split > div:first-child { flex-basis: auto; }
     html:not(.page-context-minimized) .dashboard-page .page-heading { align-items: stretch; }
     .page-context-compact .page-context-kind { display: none; }
+}
+
+.skip-content {
+    position: fixed;
+    top: .5rem;
+    left: .5rem;
+    z-index: 100;
+    padding: .8rem 1rem;
+    border-radius: var(--radius-small);
+    color: var(--on-brand);
+    background: var(--green);
+}
+.skip-content:not(:focus) { transform: translateY(-150%); }
+
+#mobile-navigation {
+    width: min(20rem, 90vw);
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0 var(--radius-large) var(--radius-large) 0;
+    color: var(--ink);
+    background: var(--background);
+    overscroll-behavior: contain;
+}
+#mobile-navigation::backdrop { background: var(--scrim); }
+body:has(#mobile-navigation[open]) { overflow: hidden; }
+#mobile-navigation form {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: .5rem 1rem .5rem 2rem;
+    color: var(--green-dark);
+}
+#mobile-navigation .admin-sidebar {
+    position: static;
+    height: auto;
+    width: 100%;
+}
+@media (max-width: 640px) {
+    .admin-content > .page-context {
+        padding-block: 1rem;
+        margin-bottom: 1rem;
+    }
+    .page-context .page-heading-actions { gap: .5rem; }
+    .page-context .page-heading-actions .button { padding-inline: .9rem; }
+    .page-context-toggle { min-width: 36px; min-height: 36px; }
 }

@@ -149,7 +149,9 @@ class CentralUserForm(AccountForm):
             apps = list(self.cleaned_data["applications"])
             if user.dreams_admin:
                 apps.append(Application.objects.get(slug="dreams"))
-            user.applications.set(apps)
+            user.app_grants.exclude(application__in=apps).deactivate()
+            for app in set(apps):
+                app.grant(user)
         return user
 
 
@@ -243,7 +245,7 @@ class PlatformUserForm(AccountForm):
         if not commit:
             return user
         if creating:
-            user.applications.add(Application.objects.get(slug="dreams"))
+            Application.objects.get(slug="dreams").grant(user)
         selected_assignments = {
             (int(value.split(":", 1)[0]), value.split(":", 1)[1])
             for value in self.cleaned_data["assignments"]

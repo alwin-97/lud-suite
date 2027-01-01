@@ -56,13 +56,14 @@
                 {% if term.tasks.all %}
                     <div class="u-mt-1 u-border-top-1px-solid-line u-pt-0-75">
                         <strong class="u-text-0-85 u-color-muted u-block u-mb-0-5">
-                            <i class="fi fi-rr-check-circle" aria-hidden="true"></i> Tasks &amp; Deliverables
+                            <i class="fi fi-rr-check-circle" aria-hidden="true"></i> Tasks
                         </strong>
                         <div class="u-stack u-gap-0-5">
                             {% for task in term.tasks.all %}
                                 <div class="workspace-work-item">
                                     <div>
                                         <strong>{{ task.title }}</strong>
+                                        {% if task.status_label %}<span class="role-chip">{{ task.status_label }}</span>{% endif %}
                                         <div class="u-text-0-75 muted">
                                             Accepts: {{ task.allowed_types_display }}
                                             {% if task.due_date %} · Due: {{ task.due_date|date:"d M Y" }}{% endif %}
@@ -81,13 +82,14 @@
                 {% if term.questions.all %}
                     <div class="u-mt-1 u-border-top-1px-solid-line u-pt-0-75">
                         <strong class="u-text-0-85 u-color-muted u-block u-mb-0-5">
-                            <i class="fi fi-rr-interrogation" aria-hidden="true"></i> Questions &amp; Inquiries
+                            <i class="fi fi-rr-interrogation" aria-hidden="true"></i> Questions
                         </strong>
                         <div class="u-stack u-gap-0-5">
                             {% for q in term.questions.all %}
                                 <div class="workspace-work-item">
                                     <div>
                                         <strong>{{ q.title }}</strong>
+                                        {% if q.status_label %}<span class="role-chip">{{ q.status_label }}</span>{% endif %}
                                         <div class="u-text-0-75 muted">
                                             Accepts: {{ q.allowed_types_display }}
                                             {% if q.is_required %} · Required{% endif %}
@@ -106,7 +108,7 @@
                 {% if term.activities.all %}
                     <div class="u-mt-1 u-border-top-1px-solid-line u-pt-0-75">
                         <strong class="u-text-0-85 u-color-muted u-block u-mb-0-5">
-                            <i class="fi fi-rr-time-forward" aria-hidden="true"></i> Planned Activities &amp; Milestones
+                            <i class="fi fi-rr-time-forward" aria-hidden="true"></i> Activities
                         </strong>
                         <div class="u-stack u-gap-0-5">
                             {% for act in term.activities.all %}
